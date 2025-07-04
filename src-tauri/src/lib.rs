@@ -1,5 +1,3 @@
-use tauri::Manager;
-
 #[tauri::command]
 async fn save_pattern(path: String, content: String) -> Result<(), String> {
     std::fs::write(path, content).map_err(|e| e.to_string())
