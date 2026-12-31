@@ -402,7 +402,6 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
       const same = (other: CodeReference) =>
         other.file === selection.file && other.fromLine === selection.fromLine && other.text === selection.text;
       setReferences((prev) => (prev.some(same) ? prev : [...prev, selection]));
-      setListOpen(false);
     }
     inputRef.current?.focus();
   }, []);
@@ -415,12 +414,26 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     inputRef.current?.focus();
   };
 
+  /** Interrupts the turn that is running, if there is one. The chat carries on from its next message. */
+  const stop = useCallback(async () => {
+    if (!busyRef.current) return;
+    setWorking(false);
+    add("note", "Stopped");
+    await Promise.all([save(), agentStop()]);
+  }, [add, save, setWorking]);
+
+  /** Sends the draft to the chat on show, or to a new chat when the list of chats is open */
   const send = useCallback(async () => {
     const text = draft.trim();
-    if (!text || busyRef.current) return;
+    if (!text || (busyRef.current && !listOpen)) return;
     setDraft("");
     setReferences([]);
-    setListOpen(false);
+    if (listOpen) {
+      // If stopping fails, sending reports what is wrong
+      await stop().catch(() => {});
+      show(newChatId(), []);
+      setListOpen(false);
+    }
     add("user", text, references);
     setWorking(true);
     stderrRef.current = [];
@@ -433,15 +446,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
       add("error", String(err));
       save();
     }
-  }, [draft, references, add, save, setWorking]);
-
-  /** Interrupts the turn that is running, if there is one. The chat carries on from its next message. */
-  const stop = useCallback(async () => {
-    if (!busyRef.current) return;
-    setWorking(false);
-    add("note", "Stopped");
-    await Promise.all([save(), agentStop()]);
-  }, [add, save, setWorking]);
+  }, [draft, references, listOpen, add, save, setWorking, show, stop]);
 
   const newChat = useCallback(async () => {
     await stop();
@@ -667,8 +672,8 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
             ref={inputRef}
             className="max-h-[35vh] min-h-[58px] resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] leading-[1.45] shadow-none placeholder:text-faint focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
             value={draft}
-            aria-label="Message to the assistant"
-            placeholder="Ask for a pattern or a change"
+            aria-label={listOpen ? "Message to start a new chat" : "Message to the assistant"}
+            placeholder={listOpen ? "Start a new chat" : "Ask for a pattern or a change"}
             disabled={!isTauri}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -697,14 +702,14 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
             </Hint>
             {/* The keys keep these two apart. Sharing one element, a click on Stop
                 would turn it into Send partway through and submit the draft. */}
-            {busy ? (
+            {busy && !listOpen ? (
               <Hint key="stop" label="Stop the assistant" side="top">
                 <Button type="button" className="w-7 px-0" aria-label="Stop the assistant" onClick={stop}>
                   <Square className="size-3 fill-current" />
                 </Button>
               </Hint>
             ) : (
-              <Hint key="send" label="Send. Shift+Enter starts a new line" shortcut="Enter" side="top">
+              <Hint key="send" label={listOpen ? "Send in a new chat" : "Send. Shift+Enter starts a new line"} shortcut="Enter" side="top">
                 <Button
                   type="submit"
                   variant="ghost"
