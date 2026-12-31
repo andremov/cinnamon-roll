@@ -79,7 +79,11 @@
   --radius-sm: 2px;
   --radius-md: 3px;
   --radius-lg: 5px;
+}
 
+/* Inline, so that --dot-duration is read from each DotMatrix. A plain theme
+   variable is worked out on :root, where it is not set. */
+@theme inline {
   --animate-dot: dot-lit var(--dot-duration) linear infinite;
 
   @keyframes dot-lit {
