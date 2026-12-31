@@ -9,10 +9,12 @@ interface UnsavedDialogProps {
   names: string[];
   /** Returns false if a pattern was not saved after all */
   onSaveAll: () => Promise<boolean>;
+  /** Called before the window closes without saving */
+  onDiscard: () => void;
 }
 
 /** Asks what to do with unsaved edits when the window is being closed */
-export function UnsavedDialog({ names, onSaveAll }: UnsavedDialogProps) {
+export function UnsavedDialog({ names, onSaveAll, onDiscard }: UnsavedDialogProps) {
   const [open, setOpen] = useState(false);
   const unsaved = names.length > 0;
 
@@ -36,13 +38,18 @@ export function UnsavedDialog({ names, onSaveAll }: UnsavedDialogProps) {
     if (await onSaveAll()) await discardAndClose();
   };
 
+  const closeWithoutSaving = () => {
+    onDiscard();
+    return discardAndClose();
+  };
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent showCloseButton={false} className="bg-card sm:max-w-[420px]">
         <DialogTitle className="text-[15px]">Save your changes before closing?</DialogTitle>
         <DialogDescription className="text-[12.5px] wrap-anywhere">Not saved yet: {names.join(", ")}</DialogDescription>
         <DialogFooter>
-          <Button variant="ghost" className="sm:mr-auto" onClick={discardAndClose}>
+          <Button variant="ghost" className="sm:mr-auto" onClick={closeWithoutSaving}>
             Close Without Saving
           </Button>
           <Button onClick={() => setOpen(false)}>Cancel</Button>

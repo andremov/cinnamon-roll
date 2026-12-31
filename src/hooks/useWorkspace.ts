@@ -12,10 +12,15 @@ import {
   writeText,
   type DirEntry,
 } from "../native";
+import { useAutoSave } from "@/lib/autoSave";
 
 const OPEN_FILES_KEY = "strudel-desktop.openFiles";
 /** Where the one open file was remembered before there were tabs */
 const LAST_FILE_KEY = "strudel-desktop.lastFile";
+/** Copies of edited patterns that have no file, to bring back after a crash */
+const RECOVERY_KEY = "strudel-desktop.recovery";
+/** How long to wait after an edit before saving it automatically */
+const AUTO_SAVE_MS = 1000;
 
 /** A pattern open in a tab */
 export interface OpenDocument {
@@ -76,6 +81,45 @@ function recallOpenFiles(): { paths: string[]; active: string | null } {
   return { paths: last ? [last] : [], active: last };
 }
 
+interface Recovery {
+  documents: { name: string; code: string }[];
+  /** Which of the documents was on show, or -1 if it was a file */
+  active: number;
+}
+
+function rememberUntitled(tabs: Tabs) {
+  const untitled = tabs.documents.filter((document) => document.path === null && isDirty(document));
+  const recovery: Recovery = {
+    documents: untitled.map(({ name, code }) => ({ name, code })),
+    active: untitled.findIndex((document) => document.id === tabs.activeId),
+  };
+  try {
+    localStorage.setItem(RECOVERY_KEY, JSON.stringify(recovery));
+  } catch (err) {
+    // Out of space. Editing has to carry on regardless.
+    console.error("Could not keep a recovery copy:", err);
+  }
+}
+
+/** The tabs to start with: the patterns that were never saved, or else a new one */
+function initialTabs(blankCode: string): Tabs & { recoveredActiveId: string | null } {
+  try {
+    const stored: Recovery | null = JSON.parse(localStorage.getItem(RECOVERY_KEY) ?? "null");
+    if (stored?.documents.length) {
+      const documents = stored.documents.map(({ name, code }) => ({
+        ...newDocument(null, code, name),
+        savedCode: blankCode,
+      }));
+      const recoveredActiveId = documents[stored.active]?.id ?? null;
+      return { documents, activeId: recoveredActiveId ?? documents[0].id, recoveredActiveId };
+    }
+  } catch {
+    // Falls through to a new pattern
+  }
+  const first = newDocument(null, blankCode);
+  return { documents: [first], activeId: first.id, recoveredActiveId: null };
+}
+
 // The open folder, its file tree, and the patterns open in tabs. Files are
 // read and written in place; nothing is copied into the app.
 export function useWorkspace(options: WorkspaceOptions) {
@@ -87,17 +131,19 @@ export function useWorkspace(options: WorkspaceOptions) {
   const [entries, setEntries] = useState<Record<string, DirEntry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const [tabs, setTabs] = useState<Tabs>(() => {
-    const first = newDocument(null, options.blankCode);
-    return { documents: [first], activeId: first.id };
-  });
+  const [initial] = useState(() => initialTabs(options.blankCode));
+  const [tabs, setTabs] = useState<Tabs>(initial);
   // Several steps of one action read the tabs before React has rendered again
   const tabsRef = useRef(tabs);
   const commit = useCallback((next: Tabs) => {
     tabsRef.current = next;
     setTabs(next);
     rememberOpenFiles(next);
+    rememberUntitled(next);
   }, []);
+
+  /** Tabs whose file could not be saved automatically, until they are saved by hand or reloaded */
+  const autoSaveBlockedRef = useRef(new Set<string>());
 
   const activeDocument = tabs.documents.find((document) => document.id === tabs.activeId)!;
   const getActive = () => tabsRef.current.documents.find((document) => document.id === tabsRef.current.activeId)!;
@@ -146,6 +192,7 @@ export function useWorkspace(options: WorkspaceOptions) {
       if (existing && !reload) return activate(existing.id);
       if (existing) {
         const reloaded = { ...existing, code: content, savedCode: content };
+        autoSaveBlockedRef.current.delete(existing.id);
         commit({
           documents: documents.map((document) => (document === existing ? reloaded : document)),
           activeId: existing.id,
@@ -186,9 +233,10 @@ export function useWorkspace(options: WorkspaceOptions) {
       for (const file of found) show(file.path, file.content);
       const activePath = found.find((file) => samePath(file.path, active))?.path;
       const activeTab = tabsRef.current.documents.find((document) => samePath(document.path, activePath ?? null));
-      if (activeTab) activate(activeTab.id);
+      const activeId = activeTab?.id ?? initial.recoveredActiveId;
+      if (activeId) activate(activeId);
     })();
-  }, [loadDir, show, activate]);
+  }, [loadDir, show, activate, initial]);
 
   const refresh = useCallback(async () => {
     if (!root) return;
@@ -291,9 +339,9 @@ export function useWorkspace(options: WorkspaceOptions) {
 
   const closeActive = useCallback(() => closeDocument(tabsRef.current.activeId), [closeDocument]);
 
-  /** Records that the active tab now matches the file at `path` */
+  /** Records that a tab now matches the file at `path` */
   const markSaved = useCallback(
-    (id: string, path: string, code: string) => {
+    (id: string, path: string, code: string, quiet = false) => {
       const { documents, activeId } = tabsRef.current;
       commit({
         documents: documents.map((document) =>
@@ -301,10 +349,42 @@ export function useWorkspace(options: WorkspaceOptions) {
         ),
         activeId,
       });
-      optionsRef.current.log(`Saved ${baseName(path)}`);
+      autoSaveBlockedRef.current.delete(id);
+      if (!quiet) optionsRef.current.log(`Saved ${baseName(path)}`);
     },
     [commit]
   );
+
+  const autoSaveOn = useAutoSave();
+  const autoSavingRef = useRef(false);
+  /** Saves every edited pattern that has a file, leaving alone any file that something else has changed */
+  const autoSave = useCallback(async () => {
+    // Finishing a save changes the tabs, which schedules whatever was edited meanwhile
+    if (autoSavingRef.current) return;
+    autoSavingRef.current = true;
+    const blocked = autoSaveBlockedRef.current;
+    for (const { id, name, path, code, savedCode } of tabsRef.current.documents.filter(isDirty)) {
+      if (!path || blocked.has(id)) continue;
+      try {
+        if ((await readText(path)) !== savedCode) throw new Error("the file was changed outside the editor");
+        await writeText(path, code);
+        // The tab may have been closed, reloaded or saved elsewhere in the meantime
+        const now = tabsRef.current.documents.find((document) => document.id === id);
+        if (now?.path === path && now.savedCode === savedCode) markSaved(id, path, code, true);
+      } catch (err) {
+        blocked.add(id);
+        const reason = err instanceof Error ? err.message : String(err);
+        optionsRef.current.log(`Auto-save stopped for ${name}: ${reason}. Save it yourself to resume.`, "error");
+      }
+    }
+    autoSavingRef.current = false;
+  }, [markSaved]);
+
+  useEffect(() => {
+    if (!isTauri || !autoSaveOn) return;
+    const timer = setTimeout(autoSave, AUTO_SAVE_MS);
+    return () => clearTimeout(timer);
+  }, [autoSaveOn, autoSave, tabs.documents]);
 
   /** Saves the active tab to its file and returns the path. Throws instead of prompting. */
   const saveCurrent = useCallback(async () => {
@@ -363,6 +443,9 @@ export function useWorkspace(options: WorkspaceOptions) {
     [saveAll]
   );
 
+  /** Drops the recovery copies, for when the user chose to close without saving */
+  const forgetUntitled = useCallback(() => localStorage.removeItem(RECOVERY_KEY), []);
+
   return {
     root,
     entries,
@@ -385,5 +468,6 @@ export function useWorkspace(options: WorkspaceOptions) {
     saveAs,
     saveAll,
     saveAllBeforeClosing,
+    forgetUntitled,
   };
 }

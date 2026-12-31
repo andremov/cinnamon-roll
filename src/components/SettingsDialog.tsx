@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Hint } from "@/components/ui/tooltip";
 import { ASSISTANT_MODELS, getAssistantModel, setAssistantModel } from "@/lib/assistantModel";
+import { setAutoSave, useAutoSave } from "@/lib/autoSave";
 import { getLiveUpdate, setLiveUpdate } from "@/lib/liveUpdate";
 import { cn } from "@/lib/utils";
 import { APP_THEMES, editorSettingsFor, getAppTheme, setAppTheme, type AppTheme } from "../theme";
@@ -61,6 +62,7 @@ const selectItem = "text-xs";
 
 function PlaybackSettings() {
   const [liveUpdate, setChecked] = useState(getLiveUpdate);
+  const autoSave = useAutoSave();
 
   return (
     <SettingsGroup title="Editing">
@@ -76,6 +78,13 @@ function PlaybackSettings() {
       <SettingsNote>
         Edits to the playing pattern take effect half a second after you stop typing. Code with an error in it is left
         out until it works. When this is off, press Ctrl+Enter to apply them.
+      </SettingsNote>
+      <SettingsRow label="Save files automatically">
+        <Switch checked={autoSave} onCheckedChange={setAutoSave} />
+      </SettingsRow>
+      <SettingsNote>
+        Files are saved a second after each edit, including edits the assistant makes in the editor. New patterns still
+        need saving once to give them a file; until then, the app brings them back if it closes unexpectedly.
       </SettingsNote>
     </SettingsGroup>
   );
