@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Circle, PanelRight, Play, Settings, Square } from "lucide-react";
+import { Circle, PanelRight, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -21,7 +21,6 @@ interface TopBarProps {
   onToggleRecording: () => void;
   onBpmChange: (bpm: number) => void;
   onToggleSidebar: () => void;
-  onOpenSettings: () => void;
   /** The main menus. Left out where the system has a menu bar for them. */
   menus?: MenuGroup[];
 }
@@ -73,7 +72,7 @@ function TempoField({ bpm, onChange }: { bpm: number; onChange: (bpm: number) =>
 }
 
 // The bar across the top of the window: the main menus, playback in the
-// middle, and settings and the sidebar button at the end. On Windows and macOS it is also
+// middle, and the sidebar button at the end. On Windows and macOS it is also
 // the window's title bar: the window is dragged by it, and the system draws
 // its own buttons over one end (see hooks/useTitleBar.ts).
 export function TopBar(props: TopBarProps) {
@@ -154,11 +153,6 @@ export function TopBar(props: TopBarProps) {
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-1.5">
-        <Hint label="Settings" shortcut="Ctrl+,">
-          <Button variant="ghost" size="icon-lg" aria-label="Settings" onClick={props.onOpenSettings}>
-            <Settings />
-          </Button>
-        </Hint>
         <Hint label={props.sidebarOpen ? "Hide sidebar" : "Show sidebar"} shortcut="Ctrl+B">
           <Button
             variant="ghost"

@@ -305,7 +305,6 @@ export default function App() {
         onToggleRecording={toggleRecording}
         onBpmChange={(next) => editorRef.current?.setCps(next / 60 / 4)}
         onToggleSidebar={toggleSidebar}
-        onOpenSettings={openSettings}
         menus={systemMenuBar ? undefined : menus.main}
       />
       <div
