@@ -399,7 +399,7 @@ checksum = "ca88cad621b9f8599c2654cdff6ac6b9bf737c51afbc9170b2c5be8665ba7658"
 
 [[package]]
 name = "cinnamon-roll"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "percent-encoding",
  "rosc",
