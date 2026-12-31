@@ -514,15 +514,14 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     </div>
   );
 
-  const suggestionButton = (text: string, shortcut?: string) => (
+  const starterButton = (text: string) => (
     <button
       key={text}
       type="button"
-      className="flex max-w-full items-center gap-2 rounded-md border px-2.5 py-1 text-left text-[13px] leading-[1.45] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      className="max-w-full rounded-md border px-2.5 py-1 text-left text-[13px] leading-[1.45] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       onClick={() => takeSuggestion(text)}
     >
-      <span className="min-w-0 wrap-anywhere">{text}</span>
-      {shortcut && <kbd className="shrink-0 font-sans text-[11px] text-faint">{shortcut}</kbd>}
+      {text}
     </button>
   );
   const suggestionShown = suggestion !== "" && !busy && !draft && !listOpen;
@@ -615,7 +614,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
                   It runs through Claude Code with the account signed in on this computer.
                 </p>
                 <div className="flex flex-col items-start gap-1.5 pt-1">
-                  {STARTERS.map((text) => suggestionButton(text))}
+                  {STARTERS.map((text) => starterButton(text))}
                 </div>
               </>
             ) : (
@@ -644,7 +643,6 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
           send();
         }}
       >
-        {suggestionShown && <div className="pb-1.5">{suggestionButton(suggestion, "Tab")}</div>}
         {/* One box holds the attached code, the message and the buttons */}
         <div
           className={cn(
@@ -672,7 +670,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
             className="max-h-[35vh] min-h-[58px] resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] leading-[1.45] shadow-none placeholder:text-faint focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
             value={draft}
             aria-label={listOpen ? "Message to start a new chat" : "Message to the assistant"}
-            placeholder={listOpen ? "Start a new chat" : "Ask for a pattern or a change"}
+            placeholder={listOpen ? "Start a new chat" : suggestionShown ? suggestion : "Ask for a pattern or a change"}
             disabled={!isTauri}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -699,6 +697,19 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
                 Add selection
               </Button>
             </Hint>
+            {suggestionShown && (
+              <Hint label="Use the suggested message" shortcut="Tab" side="top">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="ml-auto px-1.5 font-normal text-faint"
+                  aria-label={`Use the suggested message: ${suggestion}`}
+                  onClick={() => takeSuggestion(suggestion)}
+                >
+                  Tab
+                </Button>
+              </Hint>
+            )}
             {/* The keys keep these two apart. Sharing one element, a click on Stop
                 would turn it into Send partway through and submit the draft. */}
             {busy && !listOpen ? (

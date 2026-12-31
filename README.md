@@ -40,7 +40,7 @@ The Assistant tab of the sidebar (Ctrl+Shift+A) is a chat with Claude. It runs [
 
 The assistant works in the open folder. It can read and edit files there, and it drives the app with the `strudel` command above: it reads the editor, puts code into it, plays it and reads back any error. Claude Code refuses other programs and files outside the folder. There are no approval prompts; edits to files in the open folder go through without asking.
 
-A new chat offers a few messages to start from. After later replies, Claude Code suggests what to ask next above the input; click it or press Tab to put it in the box. This needs a version of Claude Code with `--prompt-suggestions`.
+A new chat offers a few messages to start from. After later replies, Claude Code suggests what to ask next, shown in grey in the empty input; press Tab, or click the Tab button, to use it. This needs a version of Claude Code with `--prompt-suggestions`.
 
 Settings > Assistant picks the Claude model. Left on the default, Claude Code decides, following the open folder's `.claude/settings.json` if it names one.
 
