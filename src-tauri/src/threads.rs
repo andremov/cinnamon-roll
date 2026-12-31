@@ -21,6 +21,7 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
 const MAX_TITLE_CHARS: usize = 80;
+const MAX_PREVIEW_CHARS: usize = 160;
 
 /// Held while the files are read or written, since the panel and the thread
 /// reading Claude Code's output both change the index
@@ -32,6 +33,9 @@ struct Entry {
     title: String,
     /// Milliseconds since 1970, set when the chat was last saved
     updated: u64,
+    /// The start of the last reply. Missing for chats saved before this was kept.
+    #[serde(default)]
+    preview: Option<String>,
     /// The Claude Code session that continues this chat
     #[serde(default)]
     session: Option<String>,
@@ -43,6 +47,7 @@ pub struct ThreadSummary {
     id: String,
     title: String,
     updated: u64,
+    preview: String,
 }
 
 /// The chats of one folder
@@ -90,6 +95,21 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
+/// The start of the last reply in a chat, as plain text on one line. Code
+/// blocks are left out, since they say little when cut short.
+fn preview_of(items: &Value) -> String {
+    let replies = items.as_array().into_iter().flatten().rev().filter(|item| item["kind"] == "assistant");
+    for text in replies.filter_map(|item| item["text"].as_str()) {
+        let prose: Vec<&str> = text.split("```").step_by(2).collect();
+        let plain = prose.join(" ").replace("**", "").replace('`', "");
+        let line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !line.is_empty() {
+            return line.chars().take(MAX_PREVIEW_CHARS).collect();
+        }
+    }
+    String::new()
+}
+
 /// Writes through a temporary file so a crash never leaves half a file
 fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     let text = serde_json::to_string(value).map_err(|e| format!("Could not encode the chat: {e}"))?;
@@ -118,6 +138,12 @@ impl Store {
         write_json(&self.dir.join("index.json"), &entries)
     }
 
+    fn read_items(&self, id: &str) -> Option<Value> {
+        fs::read_to_string(self.dir.join(format!("{id}.json")))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+    }
+
     /// The saved chats, most recent first
     pub fn list(&self) -> Vec<ThreadSummary> {
         let _guard = LOCK.lock().unwrap();
@@ -127,7 +153,12 @@ impl Store {
             .into_iter()
             // A chat is listed once the panel has saved it, which gives it a title
             .filter(|entry| !entry.title.is_empty())
-            .map(|entry| ThreadSummary { id: entry.id, title: entry.title, updated: entry.updated })
+            .map(|entry| {
+                let preview = entry
+                    .preview
+                    .unwrap_or_else(|| self.read_items(&entry.id).as_ref().map(preview_of).unwrap_or_default());
+                ThreadSummary { id: entry.id, title: entry.title, updated: entry.updated, preview }
+            })
             .collect()
     }
 
@@ -135,14 +166,13 @@ impl Store {
     pub fn load(&self, id: &str) -> Result<Option<Value>, String> {
         check_id(id)?;
         let _guard = LOCK.lock().unwrap();
-        Ok(fs::read_to_string(self.dir.join(format!("{id}.json")))
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok()))
+        Ok(self.read_items(id))
     }
 
     pub fn save(&self, id: &str, title: &str, items: &Value) -> Result<(), String> {
         check_id(id)?;
         let title: String = title.chars().take(MAX_TITLE_CHARS).collect();
+        let preview = Some(preview_of(items));
         let _guard = LOCK.lock().unwrap();
         write_json(&self.dir.join(format!("{id}.json")), items)?;
         let mut entries = self.read_index();
@@ -150,8 +180,9 @@ impl Store {
             Some(entry) => {
                 entry.title = title;
                 entry.updated = now_ms();
+                entry.preview = preview;
             }
-            None => entries.push(Entry { id: id.to_string(), title, updated: now_ms(), session: None }),
+            None => entries.push(Entry { id: id.to_string(), title, updated: now_ms(), preview, session: None }),
         }
         self.write_index(&entries)
     }
@@ -182,8 +213,26 @@ impl Store {
         match entries.iter_mut().find(|entry| entry.id == id) {
             Some(entry) => entry.session = session,
             // The session can arrive before the panel first saves the chat
-            None => entries.push(Entry { id: id.to_string(), title: String::new(), updated: now_ms(), session }),
+            None => entries.push(Entry { id: id.to_string(), title: String::new(), updated: now_ms(), preview: None, session }),
         }
         self.write_index(&entries)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::preview_of;
+    use serde_json::json;
+
+    #[test]
+    fn previews_the_last_reply_without_code() {
+        let items = json!([
+            { "kind": "user", "text": "hi" },
+            { "kind": "assistant", "text": "Use **two** `stack`\n\n```js\ns(\"bd\")\n```\ncalls." },
+            { "kind": "assistant", "text": "```\ncode only\n```" },
+            { "kind": "user", "text": "thanks" },
+        ]);
+        assert_eq!(preview_of(&items), "Use two stack calls.");
+        assert_eq!(preview_of(&json!(null)), "");
     }
 }

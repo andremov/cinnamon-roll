@@ -22,7 +22,7 @@ import {
   type AgentThread,
 } from "../native";
 import { DotMatrix, type DotMatrixPattern } from "./DotMatrix";
-import { ArrowUp, History, Plus, Square, TextSelect, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, History, Plus, Square, TextSelect, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
@@ -467,6 +467,11 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     [stop, show]
   );
 
+  const closeList = () => {
+    setListOpen(false);
+    inputRef.current?.focus();
+  };
+
   const deleteChat = useCallback(
     async (chat: AgentThread) => {
       const confirmed = await confirm({
@@ -527,7 +532,14 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
   const suggestionShown = suggestion !== "" && !busy && !draft && !listOpen;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" hidden={!props.open}>
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      hidden={!props.open}
+      onKeyDown={(event) => {
+        // Escape also cancels a word being composed, as in Japanese
+        if (event.key === "Escape" && listOpen && !event.nativeEvent.isComposing) closeList();
+      }}
+    >
       {props.open &&
         props.actions &&
         createPortal(
@@ -558,34 +570,70 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
         )}
 
       {listOpen && (
-        <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-          {chats.length === 0 && <p className="p-2 text-[13px] text-faint">No saved chats in this folder.</p>}
-          {chats.map((chat) => (
-            <div
-              key={chat.id}
-              className="group flex items-center gap-0.5 rounded-sm pr-1 focus-within:bg-accent hover:bg-accent"
-            >
-              <button
-                className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-[7px] text-left"
-                onClick={() => openChat(chat.id)}
-              >
-                <span className={cn("truncate text-[13px]", chat.id === chatId && "font-semibold text-highlight")}>{chat.title}</span>
-                <span className="text-[11px] text-faint">{timeAgo(chat.updated)}</span>
-              </button>
-              <Hint label="Delete chat">
-                {/* Stays out of the way until its row is pointed at */}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                  aria-label={`Delete chat: ${chat.title}`}
-                  onClick={() => deleteChat(chat)}
-                >
-                  <X className="size-3" />
-                </Button>
-              </Hint>
-            </div>
-          ))}
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-center gap-1.5 p-2">
+            <Hint label="Back to the chat" shortcut="Esc">
+              <Button variant="ghost" size="icon" aria-label="Back to the chat" onClick={closeList}>
+                <ArrowLeft />
+              </Button>
+            </Hint>
+            <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+              {props.folder ? `Chats in ${baseName(props.folder)}` : "Chats"}
+            </h2>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            {chats.length === 0 && (
+              <p className="px-2.5 py-2 text-[13px] text-muted-foreground">
+                No chats yet. Write a message below to start one.
+              </p>
+            )}
+            <ul className="flex flex-col gap-0.5">
+              {chats.map((chat) => {
+                const current = chat.id === chatId;
+                return (
+                  <li
+                    key={chat.id}
+                    className={cn(
+                      "group relative rounded-md transition-colors focus-within:bg-accent hover:bg-accent",
+                      current && "bg-card"
+                    )}
+                  >
+                    <button
+                      className="flex w-full flex-col gap-1 rounded-md px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                      aria-current={current || undefined}
+                      onClick={() => openChat(chat.id)}
+                    >
+                      <span className="flex w-full items-baseline gap-3">
+                        <span className={cn("min-w-0 flex-1 truncate text-[13px] font-medium", current && "text-highlight")}>
+                          {chat.title}
+                        </span>
+                        {/* Makes way for the delete button, which takes its place */}
+                        <span className="shrink-0 text-[11px] text-faint group-focus-within:opacity-0 group-hover:opacity-0">
+                          {current && busy ? ACTIVITY[activity].label : timeAgo(chat.updated)}
+                        </span>
+                      </span>
+                      {chat.preview && (
+                        <span className="line-clamp-2 text-xs leading-[1.45] wrap-anywhere text-muted-foreground">
+                          {chat.preview}
+                        </span>
+                      )}
+                    </button>
+                    <Hint label="Delete chat">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-1.5 right-1.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-destructive"
+                        aria-label={`Delete chat: ${chat.title}`}
+                        onClick={() => deleteChat(chat)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </Hint>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </div>
       )}
 
@@ -665,25 +713,40 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
               },
               "max-h-24 overflow-y-auto px-2.5 pt-2.5"
             )}
-          <Textarea
-            ref={inputRef}
-            className="max-h-[35vh] min-h-[58px] resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] leading-[1.45] shadow-none placeholder:text-faint focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
-            value={draft}
-            aria-label={listOpen ? "Message to start a new chat" : "Message to the assistant"}
-            placeholder={listOpen ? "Start a new chat" : suggestionShown ? suggestion : "Ask for a pattern or a change"}
-            disabled={!isTauri}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              // Enter also confirms a word being composed, as in Japanese, which is not sending
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                send();
-              } else if (event.key === "Tab" && !event.shiftKey && suggestionShown) {
-                event.preventDefault();
-                takeSuggestion(suggestion);
-              }
-            }}
-          />
+          <div className="flex items-start">
+            <Textarea
+              ref={inputRef}
+              className="min-w-0 flex-1 max-h-[35vh] min-h-[58px] resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] leading-[1.45] shadow-none placeholder:text-faint focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
+              value={draft}
+              aria-label={listOpen ? "Message to start a new chat" : "Message to the assistant"}
+              placeholder={listOpen ? "Start a new chat" : suggestionShown ? suggestion : "Ask for a pattern or a change"}
+              disabled={!isTauri}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter also confirms a word being composed, as in Japanese, which is not sending
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  send();
+                } else if (event.key === "Tab" && !event.shiftKey && suggestionShown) {
+                  event.preventDefault();
+                  takeSuggestion(suggestion);
+                }
+              }}
+            />
+            {suggestionShown && (
+              <Hint label="Use the suggested message" shortcut="Tab" side="top">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="mt-1.5 mr-1.5 shrink-0 px-1.5 font-normal text-faint"
+                  aria-label={`Use the suggested message: ${suggestion}`}
+                  onClick={() => takeSuggestion(suggestion)}
+                >
+                  Tab
+                </Button>
+              </Hint>
+            )}
+          </div>
           <div className="flex items-center justify-between gap-2 p-1.5">
             <Hint label="Point at the code selected in the editor" shortcut="Ctrl+L" side="top">
               <Button
@@ -697,19 +760,6 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
                 Add selection
               </Button>
             </Hint>
-            {suggestionShown && (
-              <Hint label="Use the suggested message" shortcut="Tab" side="top">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="ml-auto px-1.5 font-normal text-faint"
-                  aria-label={`Use the suggested message: ${suggestion}`}
-                  onClick={() => takeSuggestion(suggestion)}
-                >
-                  Tab
-                </Button>
-              </Hint>
-            )}
             {/* The keys keep these two apart. Sharing one element, a click on Stop
                 would turn it into Send partway through and submit the draft. */}
             {busy && !listOpen ? (

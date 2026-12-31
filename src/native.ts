@@ -91,6 +91,8 @@ export interface AgentThread {
   title: string;
   /** When it was last saved, in milliseconds since 1970 */
   updated: number;
+  /** The start of the assistant's last reply, or empty if it has not replied */
+  preview: string;
 }
 /** Without a model, Claude Code picks one */
 export const agentSend = (thread: string, text: string, model: string | null) =>
