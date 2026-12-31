@@ -17,7 +17,7 @@ import { useAutoSave } from "@/lib/autoSave";
 const OPEN_FILES_KEY = "strudel-desktop.openFiles";
 /** Where the one open file was remembered before there were tabs */
 const LAST_FILE_KEY = "strudel-desktop.lastFile";
-/** Copies of edited patterns that have no file, to bring back after a crash */
+/** Copies of patterns with unsaved edits, to bring back after a crash */
 const RECOVERY_KEY = "strudel-desktop.recovery";
 /** How long to wait after an edit before saving it automatically */
 const AUTO_SAVE_MS = 1000;
@@ -82,16 +82,16 @@ function recallOpenFiles(): { paths: string[]; active: string | null } {
 }
 
 interface Recovery {
-  documents: { name: string; code: string }[];
-  /** Which of the documents was on show, or -1 if it was a file */
+  documents: Pick<OpenDocument, "path" | "name" | "code" | "savedCode">[];
+  /** Which of the documents was on show, or -1 if it was one without unsaved edits */
   active: number;
 }
 
-function rememberUntitled(tabs: Tabs) {
-  const untitled = tabs.documents.filter((document) => document.path === null && isDirty(document));
+function rememberUnsaved(tabs: Tabs) {
+  const unsaved = tabs.documents.filter(isDirty);
   const recovery: Recovery = {
-    documents: untitled.map(({ name, code }) => ({ name, code })),
-    active: untitled.findIndex((document) => document.id === tabs.activeId),
+    documents: unsaved.map(({ path, name, code, savedCode }) => ({ path, name, code, savedCode })),
+    active: unsaved.findIndex((document) => document.id === tabs.activeId),
   };
   try {
     localStorage.setItem(RECOVERY_KEY, JSON.stringify(recovery));
@@ -101,14 +101,14 @@ function rememberUntitled(tabs: Tabs) {
   }
 }
 
-/** The tabs to start with: the patterns that were never saved, or else a new one */
+/** The tabs to start with: the patterns left with unsaved edits, or else a new one */
 function initialTabs(blankCode: string): Tabs & { recoveredActiveId: string | null } {
   try {
     const stored: Recovery | null = JSON.parse(localStorage.getItem(RECOVERY_KEY) ?? "null");
     if (stored?.documents.length) {
-      const documents = stored.documents.map(({ name, code }) => ({
-        ...newDocument(null, code, name),
-        savedCode: blankCode,
+      const documents = stored.documents.map(({ path, name, code, savedCode }) => ({
+        ...newDocument(path ?? null, code, name),
+        savedCode: path ? savedCode : blankCode,
       }));
       const recoveredActiveId = documents[stored.active]?.id ?? null;
       return { documents, activeId: recoveredActiveId ?? documents[0].id, recoveredActiveId };
@@ -139,7 +139,7 @@ export function useWorkspace(options: WorkspaceOptions) {
     tabsRef.current = next;
     setTabs(next);
     rememberOpenFiles(next);
-    rememberUntitled(next);
+    rememberUnsaved(next);
   }, []);
 
   /** Tabs whose file could not be saved automatically, until they are saved by hand or reloaded */
@@ -211,15 +211,43 @@ export function useWorkspace(options: WorkspaceOptions) {
     [activate, commit]
   );
 
+  /** Compares a file's recovered edits with the file, which may have changed or gone since */
+  const checkRecovered = useCallback(
+    async (id: string, path: string) => {
+      const onDisk = await readText(path).catch(() => null);
+      const { documents, activeId } = tabsRef.current;
+      const target = documents.find((document) => document.id === id);
+      if (target?.path !== path) return;
+      const { log, blankCode } = optionsRef.current;
+      const replace = (change: Partial<OpenDocument>) =>
+        commit({
+          documents: documents.map((document) => (document === target ? { ...document, ...change } : document)),
+          activeId,
+        });
+      if (onDisk === null) {
+        // Moved, deleted, or outside the folder and so not readable until it is picked again
+        replace({ path: null, savedCode: blankCode });
+        log(`Could not read ${path}. Its unsaved edits were kept as a new pattern.`, "error");
+      } else if (onDisk === target.code) {
+        replace({ savedCode: onDisk });
+      } else if (onDisk !== target.savedCode) {
+        log(`${target.name} has changed on disk since these unsaved edits. Saving replaces that version.`, "error");
+      }
+    },
+    [commit]
+  );
+
   // Restore the last folder and its open files on launch
   useEffect(() => {
     if (!isTauri) return;
     (async () => {
+      // Read first, as every change to the tabs replaces it
+      const { paths, active } = recallOpenFiles();
+      await Promise.all(initial.documents.map(({ id, path }) => path && checkRecovered(id, path)));
       const workspace = await getWorkspace();
       if (!workspace) return;
       setRoot(workspace);
       await loadDir(workspace);
-      const { paths, active } = recallOpenFiles();
       // A file that moved or is outside the folder is skipped quietly
       const loaded = await Promise.all(
         paths.map((path) =>
@@ -236,7 +264,7 @@ export function useWorkspace(options: WorkspaceOptions) {
       const activeId = activeTab?.id ?? initial.recoveredActiveId;
       if (activeId) activate(activeId);
     })();
-  }, [loadDir, show, activate, initial]);
+  }, [loadDir, show, activate, checkRecovered, initial]);
 
   const refresh = useCallback(async () => {
     if (!root) return;
@@ -444,7 +472,7 @@ export function useWorkspace(options: WorkspaceOptions) {
   );
 
   /** Drops the recovery copies, for when the user chose to close without saving */
-  const forgetUntitled = useCallback(() => localStorage.removeItem(RECOVERY_KEY), []);
+  const forgetUnsaved = useCallback(() => localStorage.removeItem(RECOVERY_KEY), []);
 
   return {
     root,
@@ -468,6 +496,6 @@ export function useWorkspace(options: WorkspaceOptions) {
     saveAs,
     saveAll,
     saveAllBeforeClosing,
-    forgetUntitled,
+    forgetUnsaved,
   };
 }

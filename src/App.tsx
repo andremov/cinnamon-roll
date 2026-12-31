@@ -400,7 +400,7 @@ export default function App() {
       <UnsavedDialog
         names={workspace.documents.filter(isDirty).map(({ name }) => name)}
         onSaveAll={workspace.saveAll}
-        onDiscard={workspace.forgetUntitled}
+        onDiscard={workspace.forgetUnsaved}
       />
     </div>
   );

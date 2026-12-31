@@ -84,7 +84,7 @@ function PlaybackSettings() {
       </SettingsRow>
       <SettingsNote>
         Files are saved a second after each edit, including edits the assistant makes in the editor. New patterns still
-        need saving once to give them a file; until then, the app brings them back if it closes unexpectedly.
+        need saving once to give them a file. Either way, unsaved edits come back if the app closes unexpectedly.
       </SettingsNote>
     </SettingsGroup>
   );
