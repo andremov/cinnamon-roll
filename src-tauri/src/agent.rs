@@ -11,7 +11,8 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -68,6 +69,11 @@ struct Running {
     cwd: PathBuf,
     /// The chat this process is holding
     thread: String,
+    /// The model it was started with, or none for Claude Code's default
+    model: Option<String>,
+    /// Set when another process takes over, which may be on the same chat.
+    /// The panel would take this one's exit for a crash of the new one.
+    replaced: Arc<AtomicBool>,
 }
 
 /// One Claude Code process at a time, holding the chat last sent to. Other
@@ -135,7 +141,13 @@ fn working_dir(app: &AppHandle, state: &AppState) -> Result<PathBuf, String> {
     scratch_dir(app)
 }
 
-fn spawn(app: &AppHandle, cwd: PathBuf, thread: String, store: Store) -> Result<Running, String> {
+fn spawn(
+    app: &AppHandle,
+    cwd: PathBuf,
+    thread: String,
+    model: Option<String>,
+    store: Store,
+) -> Result<Running, String> {
     let scratch = scratch_dir(app)?;
     let prompt = format!("{SYSTEM_PROMPT}\n\nDraft file: {}", scratch.join("draft.strudel").display());
     let mut command = Command::new(claude_program());
@@ -158,6 +170,9 @@ fn spawn(app: &AppHandle, cwd: PathBuf, thread: String, store: Store) -> Result<
         .stderr(Stdio::piped());
     if can_suggest() {
         command.args(["--prompt-suggestions", "true"]);
+    }
+    if let Some(model) = &model {
+        command.args(["--model", model]);
     }
     let mut session = store.session(&thread);
     if let Some(id) = &session {
@@ -186,6 +201,8 @@ fn spawn(app: &AppHandle, cwd: PathBuf, thread: String, store: Store) -> Result<
 
     let events = app.clone();
     let reader_thread = thread.clone();
+    let replaced = Arc::new(AtomicBool::new(false));
+    let reader_replaced = replaced.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if let Ok(event) = serde_json::from_str::<Value>(&line) {
@@ -203,7 +220,9 @@ fn spawn(app: &AppHandle, cwd: PathBuf, thread: String, store: Store) -> Result<
             }
             let _ = events.emit("agent-event", AgentLine { thread: &reader_thread, line: &line });
         }
-        let _ = events.emit("agent-exit", &reader_thread);
+        if !reader_replaced.load(Ordering::SeqCst) {
+            let _ = events.emit("agent-exit", &reader_thread);
+        }
     });
     let errors = app.clone();
     std::thread::spawn(move || {
@@ -212,7 +231,7 @@ fn spawn(app: &AppHandle, cwd: PathBuf, thread: String, store: Store) -> Result<
         }
     });
 
-    Ok(Running { child, stdin, cwd, thread })
+    Ok(Running { child, stdin, cwd, thread, model, replaced })
 }
 
 fn store(app: &AppHandle, state: &AppState) -> Result<Store, String> {
@@ -220,7 +239,7 @@ fn store(app: &AppHandle, state: &AppState) -> Result<Store, String> {
 }
 
 /// Sends one message to a chat, starting Claude Code on that chat if it is
-/// not already there
+/// not already there with the model asked for
 #[tauri::command]
 pub async fn agent_send(
     app: AppHandle,
@@ -228,6 +247,7 @@ pub async fn agent_send(
     agent: State<'_, Agent>,
     thread: String,
     text: String,
+    model: Option<String>,
 ) -> Result<(), String> {
     let cwd = working_dir(&app, &state)?;
     let store = Store::for_folder(&app, &cwd)?;
@@ -239,16 +259,20 @@ pub async fn agent_send(
 
     let reusable = match running.as_mut() {
         Some(current) => {
-            current.cwd == cwd && current.thread == thread && matches!(current.child.try_wait(), Ok(None))
+            current.cwd == cwd
+                && current.thread == thread
+                && current.model == model
+                && matches!(current.child.try_wait(), Ok(None))
         }
         None => false,
     };
     if !reusable {
         if let Some(mut old) = running.take() {
+            old.replaced.store(true, Ordering::SeqCst);
             let _ = old.child.kill();
             let _ = old.child.wait();
         }
-        *running = Some(spawn(&app, cwd, thread, store)?);
+        *running = Some(spawn(&app, cwd, thread, model, store)?);
     }
 
     let message = json!({ "type": "user", "message": { "role": "user", "content": text } });

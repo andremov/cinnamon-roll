@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Hint } from "@/components/ui/tooltip";
+import { ASSISTANT_MODELS, getAssistantModel, setAssistantModel } from "@/lib/assistantModel";
 import { getLiveUpdate, setLiveUpdate } from "@/lib/liveUpdate";
 import { cn } from "@/lib/utils";
 import { APP_THEMES, editorSettingsFor, getAppTheme, setAppTheme, type AppTheme } from "../theme";
@@ -41,7 +42,7 @@ interface SettingsDialogProps {
   log: Log;
 }
 
-const SECTIONS = ["Playback", "Audio", "Samples", "MIDI and OSC", "Appearance", "Updates"] as const;
+const SECTIONS = ["Playback", "Audio", "Samples", "MIDI and OSC", "Assistant", "Appearance", "Updates"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const MIN_FONT_SIZE = 10;
@@ -181,6 +182,38 @@ function ConnectionSettings({ log }: { log: Log }) {
   );
 }
 
+function AssistantSettings() {
+  const [model, setModel] = useState(getAssistantModel);
+
+  return (
+    <SettingsGroup title="Claude">
+      <SettingsRow label="Model">
+        <Select
+          value={model}
+          onValueChange={(id) => {
+            setAssistantModel(id);
+            setModel(id);
+          }}
+        >
+          <SelectTrigger size="sm" className={selectTrigger} aria-label="Model">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ASSISTANT_MODELS.map(({ id, name }) => (
+              <SelectItem key={id} className={selectItem} value={id}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+      <SettingsNote>
+        Applies from your next message, in every chat. Which models you can use depends on your Claude account.
+      </SettingsNote>
+    </SettingsGroup>
+  );
+}
+
 function AppearanceSettings({ onChange }: { onChange: (settings: Partial<EditorSettings>) => void }) {
   const [settings, setSettings] = useState<EditorSettings>(() => codemirrorSettings.get());
   const [appTheme, setTheme] = useState(getAppTheme);
@@ -313,7 +346,7 @@ function UpdateSettings({ onInstall }: { onInstall: () => void }) {
 }
 
 // Everything that is set up once and then left alone: playback, audio output, the
-// sample library, MIDI and OSC, how the app and its editor look, and updates
+// sample library, MIDI and OSC, the assistant, how the app and its editor look, and updates
 export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstallUpdate, log }: SettingsDialogProps) {
   const [section, setSection] = useState<Section>("Playback");
 
@@ -359,6 +392,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstal
             {section === "Audio" && <AudioSettings log={log} />}
             {section === "Samples" && <SamplesPanel log={log} />}
             {section === "MIDI and OSC" && <ConnectionSettings log={log} />}
+            {section === "Assistant" && <AssistantSettings />}
             {section === "Appearance" && <AppearanceSettings onChange={onEditorSettingsChange} />}
             {section === "Updates" && <UpdateSettings onInstall={onInstallUpdate} />}
           </div>

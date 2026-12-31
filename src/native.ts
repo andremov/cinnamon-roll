@@ -92,7 +92,9 @@ export interface AgentThread {
   /** When it was last saved, in milliseconds since 1970 */
   updated: number;
 }
-export const agentSend = (thread: string, text: string) => invoke<void>("agent_send", { thread, text });
+/** Without a model, Claude Code picks one */
+export const agentSend = (thread: string, text: string, model: string | null) =>
+  invoke<void>("agent_send", { thread, text, model });
 export const agentStop = () => invoke<void>("agent_stop");
 /** The saved chats of the open folder, most recent first */
 export const agentThreads = () => invoke<AgentThread[]>("agent_threads");

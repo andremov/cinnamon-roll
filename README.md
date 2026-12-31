@@ -41,6 +41,8 @@ The assistant works in the open folder. It can read and edit files there, and it
 
 A new chat offers a few messages to start from. After later replies, Claude Code suggests what to ask next above the input; click it or press Tab to put it in the box. This needs a version of Claude Code with `--prompt-suggestions`.
 
+Settings > Assistant picks the Claude model. Left on the default, Claude Code decides, following the open folder's `.claude/settings.json` if it names one.
+
 ## Develop
 
 ```

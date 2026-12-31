@@ -27,6 +27,7 @@ import { ArrowUp, History, Plus, Square, TextSelect, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
+import { DEFAULT_MODEL, getAssistantModel } from "@/lib/assistantModel";
 import { cn } from "@/lib/utils";
 
 /** Code in the editor that a message points at */
@@ -425,7 +426,8 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     stderrRef.current = [];
     save();
     try {
-      await agentSend(chatIdRef.current, withReferences(text, references));
+      const model = getAssistantModel();
+      await agentSend(chatIdRef.current, withReferences(text, references), model === DEFAULT_MODEL ? null : model);
     } catch (err) {
       setWorking(false);
       add("error", String(err));
