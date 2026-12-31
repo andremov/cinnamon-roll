@@ -22,7 +22,7 @@ import {
   type AgentThread,
 } from "../native";
 import { DotMatrix, type DotMatrixPattern } from "./DotMatrix";
-import { ArrowLeft, ArrowUp, History, Plus, Square, TextSelect, Trash2, X } from "lucide-react";
+import { ArrowLeft, ArrowRightToLine, ArrowUp, History, Plus, Square, TextSelect, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
@@ -713,10 +713,13 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
               },
               "max-h-24 overflow-y-auto px-2.5 pt-2.5"
             )}
-          <div className="flex items-start">
+          <div className="grid">
             <Textarea
               ref={inputRef}
-              className="min-w-0 flex-1 max-h-[35vh] min-h-[58px] resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] leading-[1.45] shadow-none placeholder:text-faint focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
+              className={cn(
+                "col-start-1 row-start-1 max-h-[35vh] min-h-[58px] resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] leading-[1.45] shadow-none placeholder:text-faint focus-visible:ring-0 md:text-[13px] dark:bg-transparent",
+                suggestionShown && "placeholder:text-transparent"
+              )}
               value={draft}
               aria-label={listOpen ? "Message to start a new chat" : "Message to the assistant"}
               placeholder={listOpen ? "Start a new chat" : suggestionShown ? suggestion : "Ask for a pattern or a change"}
@@ -733,18 +736,23 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
                 }
               }}
             />
+            {/* Drawn over the placeholder, which cannot hold the Tab button after its last word */}
             {suggestionShown && (
-              <Hint label="Use the suggested message" shortcut="Tab" side="top">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="mt-1.5 mr-1.5 shrink-0 px-1.5 font-normal text-faint"
-                  aria-label={`Use the suggested message: ${suggestion}`}
-                  onClick={() => takeSuggestion(suggestion)}
-                >
-                  Tab
-                </Button>
-              </Hint>
+              <div className="pointer-events-none z-10 col-start-1 row-start-1 px-3 pt-2.5 pb-1 text-[13px] leading-[1.45] wrap-anywhere whitespace-pre-wrap text-faint">
+                <span aria-hidden>{suggestion}</span>{" "}
+                <Hint label="Use the suggested message" shortcut="Tab" side="top">
+                  <button
+                    type="button"
+                    // The thick bottom edge makes it read as a key on a keyboard
+                    className="pointer-events-auto ml-0.5 inline-flex items-center gap-1 rounded-md border border-b-2 bg-popover px-1.5 align-middle text-[11px] leading-[1.35] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    aria-label={`Use the suggested message: ${suggestion}`}
+                    onClick={() => takeSuggestion(suggestion)}
+                  >
+                    <ArrowRightToLine className="size-3" />
+                    Tab
+                  </button>
+                </Hint>
+              </div>
             )}
           </div>
           <div className="flex items-center justify-between gap-2 p-1.5">
