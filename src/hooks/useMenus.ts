@@ -16,6 +16,7 @@ export interface MenuActions {
   toggleSidebar: () => void;
   togglePanel: () => void;
   toggleAgent: () => void;
+  openSettings: () => void;
 }
 
 type Item = MenuItemOptions | PredefinedMenuItemOptions;
@@ -59,6 +60,8 @@ export function useMenus(actions: MenuActions) {
             { id: "save", text: "Save", action: run("save") },
             { id: "save-as", text: "Save As...", accelerator: "CmdOrCtrl+Shift+S", action: run("saveAs") },
             SEPARATOR,
+            { id: "settings", text: "Settings...", accelerator: "CmdOrCtrl+,", action: run("openSettings") },
+            SEPARATOR,
             { item: "Quit" },
           ],
         },
@@ -79,11 +82,11 @@ export function useMenus(actions: MenuActions) {
         {
           text: "View",
           items: [
-            { id: "toggle-sidebar", text: "Toggle Sidebar", accelerator: "CmdOrCtrl+B", action: run("toggleSidebar") },
-            { id: "toggle-panel", text: "Toggle Panel", accelerator: "CmdOrCtrl+J", action: run("togglePanel") },
+            { id: "toggle-sidebar", text: "Show or Hide Files", accelerator: "CmdOrCtrl+B", action: run("toggleSidebar") },
+            { id: "toggle-panel", text: "Show or Hide Console", accelerator: "CmdOrCtrl+J", action: run("togglePanel") },
             {
               id: "toggle-agent",
-              text: "Toggle Assistant",
+              text: "Show or Hide Assistant",
               accelerator: "CmdOrCtrl+Shift+A",
               action: run("toggleAgent"),
             },

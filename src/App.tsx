@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Editor, type EditorHandle } from "./components/Editor";
 import { Sidebar } from "./components/Sidebar";
-import { Transport } from "./components/Transport";
+import { TopBar } from "./components/TopBar";
+import { StatusBar } from "./components/StatusBar";
 import { Console, type LogEntry } from "./components/Console";
-import { SamplesPanel } from "./components/SamplesPanel";
-import { SettingsPanel } from "./components/SettingsPanel";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel } from "./components/AgentPanel";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { useControl } from "./hooks/useControl";
 import { useMenus } from "./hooks/useMenus";
+import { useResizable } from "./hooks/useResizable";
 import { baseName, isTauri, pickRecordingPath, writeRecording } from "./native";
 import { startRecording, type Recording } from "./strudel/recorder";
 import { initAudio, listSounds } from "./strudel/setup";
@@ -23,25 +24,62 @@ stack(
 )._punchcard()`;
 
 const MAX_LOG_ENTRIES = 300;
-const AGENT_OPEN_KEY = "strudel-desktop.agentOpen";
-const TABS = ["Console", "Samples", "Settings"] as const;
-type Tab = (typeof TABS)[number];
+
+/** Whether a pane is showing, remembered between launches */
+function usePaneOpen(name: string, initial: boolean) {
+  const key = `strudel-desktop.${name}Open`;
+  const [open, setOpen] = useState(() => {
+    const stored = localStorage.getItem(key);
+    return stored === null ? initial : stored === "1";
+  });
+  const toggle = useCallback(
+    () =>
+      setOpen((prev) => {
+        localStorage.setItem(key, prev ? "0" : "1");
+        return !prev;
+      }),
+    [key]
+  );
+  return [open, toggle] as const;
+}
 
 let nextLogId = 0;
 
 export default function App() {
   const editorRef = useRef<EditorHandle>(null);
   const recordingRef = useRef<Recording | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [panelOpen, setPanelOpen] = useState(true);
-  const [agentOpen, setAgentOpen] = useState(() => localStorage.getItem(AGENT_OPEN_KEY) === "1");
-  const [tab, setTab] = useState<Tab>("Console");
+  const [sidebarOpen, toggleSidebar] = usePaneOpen("sidebar", true);
+  const [consoleOpen, toggleConsole] = usePaneOpen("console", true);
+  const [agentOpen, toggleAgent] = usePaneOpen("agent", false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const sidebarSize = useResizable({
+    storageKey: "strudel-desktop.sidebarWidth",
+    initial: 232,
+    min: 160,
+    max: 480,
+    axis: "x",
+  });
+  const consoleSize = useResizable({
+    storageKey: "strudel-desktop.consoleHeight",
+    initial: 168,
+    min: 80,
+    max: 640,
+    axis: "y",
+    inverted: true,
+  });
+  const agentSize = useResizable({
+    storageKey: "strudel-desktop.agentWidth",
+    initial: 380,
+    min: 280,
+    max: 720,
+    axis: "x",
+    inverted: true,
+  });
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [code, setCode] = useState(DEFAULT_CODE);
   const [playing, setPlaying] = useState(false);
   const [recording, setRecording] = useState(false);
   const [bpm, setBpm] = useState(120);
-  const [cycle, setCycle] = useState(0);
 
   const log = useCallback((message: string, type: LogEntry["type"] = "info") => {
     setLogs((prev) => [...prev, { id: nextLogId++, type, message, time: new Date() }].slice(-MAX_LOG_ENTRIES));
@@ -66,22 +104,20 @@ export default function App() {
     log,
   });
 
-  // Tempo and position come from the scheduler, since code can change them
+  // Tempo comes from the scheduler, since code can change it
   useEffect(() => {
     const timer = setInterval(() => {
       const editor = editorRef.current;
-      if (!editor) return;
-      setBpm(editor.getCps() * 60 * 4);
-      if (playing) setCycle(Math.max(0, Math.floor(editor.now())));
+      if (editor) setBpm(editor.getCps() * 60 * 4);
     }, 200);
     return () => clearInterval(timer);
-  }, [playing]);
+  }, []);
 
   const play = useCallback(() => editorRef.current?.evaluate(), []);
-  const stop = useCallback(() => {
-    editorRef.current?.stop();
-    setCycle(0);
-  }, []);
+  const stop = useCallback(() => editorRef.current?.stop(), []);
+  const getPosition = useCallback(() => editorRef.current?.now() ?? 0, []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   const toggleRecording = useCallback(async () => {
     try {
@@ -115,17 +151,6 @@ export default function App() {
       log(`Recording failed: ${err}`, "error");
     }
   }, [log]);
-
-  const toggleSidebar = useCallback(() => setSidebarOpen((open) => !open), []);
-  const togglePanel = useCallback(() => setPanelOpen((open) => !open), []);
-  const toggleAgent = useCallback(
-    () =>
-      setAgentOpen((open) => {
-        localStorage.setItem(AGENT_OPEN_KEY, open ? "0" : "1");
-        return !open;
-      }),
-    []
-  );
 
   // Commands from the `strudel` command-line tool
   const logsRef = useRef(logs);
@@ -186,22 +211,24 @@ export default function App() {
     stop,
     toggleRecording,
     toggleSidebar,
-    togglePanel,
+    togglePanel: toggleConsole,
     toggleAgent,
+    openSettings,
   });
 
   // Ctrl+S is handled here because the editor has no save command. The other
   // shortcuts are menu accelerators in the desktop app, so they are only
   // bound here when running in a plain browser.
-  const shortcuts = useRef({ save: workspace.save, toggleSidebar, togglePanel });
-  shortcuts.current = { save: workspace.save, toggleSidebar, togglePanel };
+  const shortcuts = useRef({ save: workspace.save, toggleSidebar, toggleConsole, openSettings });
+  shortcuts.current = { save: workspace.save, toggleSidebar, toggleConsole, openSettings };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
       const key = event.key.toLowerCase();
       if (key === "s" && isTauri) shortcuts.current.save();
       else if (key === "b" && !isTauri) shortcuts.current.toggleSidebar();
-      else if (key === "j" && !isTauri) shortcuts.current.togglePanel();
+      else if (key === "j" && !isTauri) shortcuts.current.toggleConsole();
+      else if (key === "," && !isTauri) shortcuts.current.openSettings();
       else return;
       event.preventDefault();
     };
@@ -212,68 +239,78 @@ export default function App() {
   const dirty = code !== workspace.savedCode;
 
   return (
-    <div className="app" data-sidebar={sidebarOpen ? "open" : "closed"}>
-      <Sidebar
-        root={workspace.root}
-        entries={workspace.entries}
-        expanded={workspace.expanded}
-        currentPath={workspace.currentPath}
-        onOpenFolder={workspace.openFolder}
-        onNewFile={workspace.newFile}
-        onRefresh={workspace.refresh}
-        onToggleDir={workspace.toggleDir}
-        onOpenPath={workspace.openPath}
+    <div className="app">
+      <TopBar
+        playing={playing}
+        recording={recording}
+        bpm={bpm}
+        fileName={workspace.currentPath ? baseName(workspace.currentPath) : "Untitled"}
+        filePath={workspace.currentPath}
+        dirty={dirty}
+        sidebarOpen={sidebarOpen}
+        agentOpen={agentOpen}
+        getPosition={getPosition}
+        onPlay={play}
+        onStop={stop}
+        onToggleRecording={toggleRecording}
+        onBpmChange={(next) => editorRef.current?.setCps(next / 60 / 4)}
+        onToggleSidebar={toggleSidebar}
+        onToggleAgent={toggleAgent}
+        onOpenSettings={openSettings}
       />
-      <main className="main">
-        <Transport
-          playing={playing}
-          recording={recording}
-          bpm={bpm}
-          cycle={cycle}
-          fileName={workspace.currentPath ? baseName(workspace.currentPath) : "Untitled"}
-          dirty={dirty}
-          panelOpen={panelOpen}
-          agentOpen={agentOpen}
-          onPlay={play}
-          onStop={stop}
-          onToggleRecording={toggleRecording}
-          onBpmChange={(next) => editorRef.current?.setCps(next / 60 / 4)}
-          onTogglePanel={togglePanel}
-          onToggleAgent={toggleAgent}
-        />
-        <div className="editor-pane">
-          <Editor ref={editorRef} initialCode={DEFAULT_CODE} onCodeChange={setCode} onPlayingChange={setPlaying} />
-        </div>
-        {panelOpen && (
-          <div className="panel">
-            <div className="panel-tabs">
-              {TABS.map((name) => (
-                <button
-                  key={name}
-                  className={`panel-tab ${name === tab ? "is-active" : ""}`}
-                  onClick={() => setTab(name)}
-                >
-                  {name}
-                </button>
-              ))}
-              {tab === "Console" && (
-                <button className="link-button panel-clear" onClick={() => setLogs([])}>
-                  Clear
-                </button>
-              )}
-            </div>
-            <div className="panel-body" key={tab}>
-              {tab === "Console" && <Console logs={logs} />}
-              {tab === "Samples" && <SamplesPanel log={log} />}
-              {tab === "Settings" && (
-                <SettingsPanel onThemeChange={(theme) => editorRef.current?.setTheme(theme)} log={log} />
-              )}
-            </div>
-          </div>
+      <div
+        className="workbench"
+        style={
+          {
+            "--sidebar-width": `${sidebarSize.size}px`,
+            "--console-height": `${consoleSize.size}px`,
+            "--agent-width": `${agentSize.size}px`,
+          } as CSSProperties
+        }
+      >
+        {sidebarOpen && (
+          <>
+            <Sidebar
+              root={workspace.root}
+              entries={workspace.entries}
+              expanded={workspace.expanded}
+              currentPath={workspace.currentPath}
+              onOpenFolder={workspace.openFolder}
+              onNewFile={workspace.newFile}
+              onRefresh={workspace.refresh}
+              onToggleDir={workspace.toggleDir}
+              onOpenPath={workspace.openPath}
+            />
+            {sidebarSize.handle}
+          </>
         )}
-      </main>
-      {/* Stays mounted while hidden so the conversation is kept */}
-      <AgentPanel open={agentOpen} folder={workspace.root} onClose={toggleAgent} onTurnEnd={workspace.refresh} />
+        <main className="main">
+          <div className="editor-pane">
+            <Editor ref={editorRef} initialCode={DEFAULT_CODE} onCodeChange={setCode} onPlayingChange={setPlaying} />
+          </div>
+          {consoleOpen && (
+            <>
+              {consoleSize.handle}
+              <Console logs={logs} onClear={() => setLogs([])} onClose={toggleConsole} />
+            </>
+          )}
+        </main>
+        {agentOpen && agentSize.handle}
+        {/* Stays mounted while hidden so the conversation is kept */}
+        <AgentPanel open={agentOpen} folder={workspace.root} onClose={toggleAgent} onTurnEnd={workspace.refresh} />
+      </div>
+      <StatusBar
+        latest={logs[logs.length - 1]}
+        consoleOpen={consoleOpen}
+        folder={workspace.root}
+        onToggleConsole={toggleConsole}
+      />
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={closeSettings}
+        onEditorSettingsChange={(settings) => editorRef.current?.updateSettings(settings)}
+        log={log}
+      />
     </div>
   );
 }

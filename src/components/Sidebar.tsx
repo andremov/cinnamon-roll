@@ -1,4 +1,5 @@
 import { baseName, isTauri, type DirEntry } from "../native";
+import { Icon } from "./Icon";
 
 interface SidebarProps {
   root: string | null;
@@ -27,7 +28,9 @@ export function Sidebar(props: SidebarProps) {
         return (
           <div key={entry.path}>
             <button className="tree-row" style={indent} onClick={() => props.onToggleDir(entry.path)}>
-              <span className="tree-icon">{open ? "▾" : "▸"}</span>
+              <span className="tree-icon">
+                <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
+              </span>
               <span className="tree-name">{entry.name}</span>
             </button>
             {open && renderDir(entry.path, depth + 1)}
@@ -43,7 +46,9 @@ export function Sidebar(props: SidebarProps) {
           title={entry.path}
           onClick={() => props.onOpenPath(entry.path)}
         >
-          <span className="tree-icon">♫</span>
+          <span className="tree-icon">
+            <Icon name="pattern" size={12} />
+          </span>
           <span className="tree-name">{entry.name}</span>
         </button>
       );
@@ -52,20 +57,28 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="sidebar">
-      <header className="sidebar-header">
-        <span className="sidebar-title" title={root ?? undefined}>
-          {root ? baseName(root) : "No folder"}
-        </span>
-        <span className="sidebar-actions">
-          <button className="icon-button" title="New pattern" onClick={props.onNewFile}>
-            +
-          </button>
-          {root && (
-            <button className="icon-button" title="Refresh" onClick={props.onRefresh}>
-              ⟳
+      <header className="pane-header">
+        <h2 className="pane-title" title={root ?? undefined}>
+          {root ? baseName(root) : "Files"}
+        </h2>
+        <button className="icon-button" title="New pattern (Ctrl+N)" aria-label="New pattern" onClick={props.onNewFile}>
+          <Icon name="plus" />
+        </button>
+        {root && (
+          <>
+            <button className="icon-button" title="Refresh" aria-label="Refresh" onClick={props.onRefresh}>
+              <Icon name="refresh" />
             </button>
-          )}
-        </span>
+            <button
+              className="icon-button"
+              title="Open another folder (Ctrl+Shift+O)"
+              aria-label="Open another folder"
+              onClick={props.onOpenFolder}
+            >
+              <Icon name="folder" />
+            </button>
+          </>
+        )}
       </header>
       <div className="sidebar-tree">
         {root ? (
@@ -81,13 +94,6 @@ export function Sidebar(props: SidebarProps) {
           </div>
         )}
       </div>
-      {root && (
-        <footer className="sidebar-footer">
-          <button className="link-button" onClick={props.onOpenFolder}>
-            Open another folder...
-          </button>
-        </footer>
-      )}
     </aside>
   );
 }

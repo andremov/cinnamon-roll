@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { listen } from "@tauri-apps/api/event";
 import { agentReset, agentSend, agentStop, baseName, isTauri } from "../native";
 import { DotMatrix, type DotMatrixPattern } from "./DotMatrix";
+import { Icon } from "./Icon";
 
 interface AgentPanelProps {
   open: boolean;
@@ -194,13 +195,18 @@ export function AgentPanel(props: AgentPanelProps) {
 
   return (
     <aside className="agent" hidden={!props.open}>
-      <div className="agent-header">
-        <span className="agent-title">Assistant</span>
+      <div className="pane-header">
+        <h2 className="pane-title">Assistant</h2>
         <button className="link-button" onClick={reset} disabled={items.length === 0}>
           New chat
         </button>
-        <button className="icon-button" title="Close (Ctrl+Shift+A)" onClick={props.onClose}>
-          ✕
+        <button
+          className="icon-button"
+          title="Hide assistant (Ctrl+Shift+A)"
+          aria-label="Hide assistant"
+          onClick={props.onClose}
+        >
+          <Icon name="close" />
         </button>
       </div>
 

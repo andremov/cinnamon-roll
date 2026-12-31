@@ -17,8 +17,9 @@
   --warning: #ffaa33;
   --font-code: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
   --font-ui: "Syne", "Inter", system-ui, sans-serif;
-  --sidebar-width: 240px;
-  --transport-height: 44px;
+  --topbar-height: 46px;
+  --pane-header-height: 34px;
+  --statusbar-height: 26px;
   --radius-sm: 4px;
   --radius-md: 6px;
 }

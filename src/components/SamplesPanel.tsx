@@ -41,7 +41,7 @@ export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "
   }, [refresh]);
 
   if (!isTauri) {
-    return <div className="panel-note">The sample library needs the desktop app.</div>;
+    return <p className="settings-dim">The sample library needs the desktop app.</p>;
   }
 
   const startDownload = async (packId: string) => {
@@ -78,14 +78,14 @@ export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "
   };
 
   return (
-    <div className="panel-columns">
-      <section>
+    <>
+      <section className="settings-group">
         <h3>Library</h3>
-        <p className="panel-text">
+        <p className="settings-text">
           Sounds are saved here the first time they play, and work offline afterwards.
         </p>
         {info && (
-          <p className="panel-text">
+          <p className="settings-text">
             <code>{info.path}</code>
             <br />
             {info.files} files, {formatSize(info.bytes)}
@@ -96,19 +96,19 @@ export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "
         </button>
       </section>
 
-      <section>
+      <section className="settings-group">
         <h3>Packs</h3>
-        <p className="panel-text">Download a whole pack to have every sound in it offline.</p>
-        <ul className="panel-list">
+        <p className="settings-text">Download a whole pack to have every sound in it offline.</p>
+        <ul className="settings-list">
           {SAMPLE_PACKS.map((pack) => {
             const state = packs[pack.id];
             return (
               <li key={pack.id}>
                 <div>
                   <strong>{pack.title}</strong>
-                  <span className="panel-dim"> {pack.description}</span>
+                  <span className="settings-dim"> {pack.description}</span>
                   {state && state.total > 0 && (
-                    <div className="panel-dim">
+                    <div className="settings-dim">
                       {state.done} / {state.total} files
                       {state.failed > 0 && `, ${state.failed} failed`}
                       {!state.running && state.done === state.total && ", complete"}
@@ -130,18 +130,18 @@ export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "
         </ul>
       </section>
 
-      <section>
+      <section className="settings-group">
         <h3>Your folders</h3>
-        <p className="panel-text">
+        <p className="settings-text">
           Each sub-folder becomes a sound, and its files are the variations: <code>kick/a.wav</code> plays as{" "}
           <code>s("kick")</code>.
         </p>
-        <ul className="panel-list">
+        <ul className="settings-list">
           {folders.map((folder) => (
             <li key={folder.path}>
               <div>
                 <code>{folder.path}</code>
-                <div className="panel-dim">{Object.keys(folder.sounds).length} sounds</div>
+                <div className="settings-dim">{Object.keys(folder.sounds).length} sounds</div>
               </div>
               <button className="button" onClick={() => dropFolder(folder.path)}>
                 Remove
@@ -153,6 +153,6 @@ export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "
           Add Folder...
         </button>
       </section>
-    </div>
+    </>
   );
 }
