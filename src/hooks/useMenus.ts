@@ -1,33 +1,31 @@
 import { useEffect, useRef } from "react";
 import { Menu, type MenuItemOptions, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
+import { baseName, isTauri } from "../native";
 
 export interface MenuActions {
-  newPattern: () => void;
+  newFile: () => void;
   openFile: () => void;
-  openPattern: (file: string) => void;
-  refreshPatterns: () => void;
+  openFolder: () => void;
+  openPath: (path: string) => void;
+  refresh: () => void;
   save: () => void;
   saveAs: () => void;
   play: () => void;
   stop: () => void;
+  toggleRecording: () => void;
   toggleSidebar: () => void;
+  togglePanel: () => void;
 }
 
 type Item = MenuItemOptions | PredefinedMenuItemOptions;
+type SimpleAction = keyof Omit<MenuActions, "openPath">;
 
 const SEPARATOR: Item = { item: "Separator" };
-const CLIPBOARD: Item[] = [
-  { item: "Cut" },
-  { item: "Copy" },
-  { item: "Paste" },
-  { item: "SelectAll" },
-];
+const CLIPBOARD: Item[] = [{ item: "Cut" }, { item: "Copy" }, { item: "Paste" }, { item: "SelectAll" }];
 
-// Menus are native, so they only exist inside the Tauri window
-const inTauri = () => "__TAURI_INTERNALS__" in window;
-
-// Installs the top menu bar and the right-click menus.
-// Save, Play and Stop have no accelerator here because the editor already
+// Installs the top menu bar and the right-click menus. Menus are native, so
+// they only exist inside the Tauri window.
+// Save, Play and Stop have no accelerator here because the window already
 // handles Ctrl+S, Ctrl+Enter and Ctrl+. itself; a second binding would run
 // them twice.
 export function useMenus(actions: MenuActions) {
@@ -35,8 +33,8 @@ export function useMenus(actions: MenuActions) {
   actionsRef.current = actions;
 
   useEffect(() => {
-    if (!inTauri()) return;
-    const run = (name: keyof Omit<MenuActions, "openPattern">) => () => actionsRef.current[name]();
+    if (!isTauri) return;
+    const run = (name: SimpleAction) => () => actionsRef.current[name]();
 
     const playback: Item[] = [
       { id: "play", text: "Play", action: run("play") },
@@ -48,8 +46,14 @@ export function useMenus(actions: MenuActions) {
         {
           text: "File",
           items: [
-            { id: "new", text: "New Pattern", accelerator: "CmdOrCtrl+N", action: run("newPattern") },
-            { id: "open", text: "Open...", accelerator: "CmdOrCtrl+O", action: run("openFile") },
+            { id: "new", text: "New Pattern", accelerator: "CmdOrCtrl+N", action: run("newFile") },
+            { id: "open", text: "Open File...", accelerator: "CmdOrCtrl+O", action: run("openFile") },
+            {
+              id: "open-folder",
+              text: "Open Folder...",
+              accelerator: "CmdOrCtrl+Shift+O",
+              action: run("openFolder"),
+            },
             SEPARATOR,
             { id: "save", text: "Save", action: run("save") },
             { id: "save-as", text: "Save As...", accelerator: "CmdOrCtrl+Shift+S", action: run("saveAs") },
@@ -58,16 +62,24 @@ export function useMenus(actions: MenuActions) {
           ],
         },
         { text: "Edit", items: CLIPBOARD },
-        { text: "Playback", items: playback },
+        {
+          text: "Playback",
+          items: [
+            ...playback,
+            SEPARATOR,
+            {
+              id: "record",
+              text: "Start / Stop Recording",
+              accelerator: "CmdOrCtrl+Shift+R",
+              action: run("toggleRecording"),
+            },
+          ],
+        },
         {
           text: "View",
           items: [
-            {
-              id: "toggle-sidebar",
-              text: "Toggle Sidebar",
-              accelerator: "CmdOrCtrl+B",
-              action: run("toggleSidebar"),
-            },
+            { id: "toggle-sidebar", text: "Toggle Sidebar", accelerator: "CmdOrCtrl+B", action: run("toggleSidebar") },
+            { id: "toggle-panel", text: "Toggle Panel", accelerator: "CmdOrCtrl+J", action: run("togglePanel") },
           ],
         },
       ],
@@ -80,20 +92,24 @@ export function useMenus(actions: MenuActions) {
       const target = event.target as Element;
       let items: Item[];
 
-      if (target.closest(".editor-pane")) {
+      if (target.closest(".editor")) {
         items = [...CLIPBOARD, SEPARATOR, ...playback];
       } else if (target.closest(".sidebar")) {
-        const file = target.closest(".sidebar-item")?.querySelector(".sidebar-filename")?.textContent;
+        const path = target.closest("[data-file-path]")?.getAttribute("data-file-path");
         items = [
-          ...(file
+          ...(path
             ? [
-                { id: "open-pattern", text: `Open ${file}`, action: () => actionsRef.current.openPattern(file) },
+                {
+                  id: "ctx-open-path",
+                  text: `Open ${baseName(path)}`,
+                  action: () => actionsRef.current.openPath(path),
+                },
                 SEPARATOR,
               ]
             : []),
-          { id: "ctx-new", text: "New Pattern", action: run("newPattern") },
-          { id: "ctx-open", text: "Open File...", action: run("openFile") },
-          { id: "ctx-refresh", text: "Refresh List", action: run("refreshPatterns") },
+          { id: "ctx-new", text: "New Pattern", action: run("newFile") },
+          { id: "ctx-open-folder", text: "Open Folder...", action: run("openFolder") },
+          { id: "ctx-refresh", text: "Refresh", action: run("refresh") },
         ];
       } else {
         items = [{ item: "Copy" }];

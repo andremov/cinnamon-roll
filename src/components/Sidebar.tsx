@@ -1,203 +1,93 @@
+import { baseName, isTauri, type DirEntry } from "../native";
+
 interface SidebarProps {
-  open: boolean;
-  onToggle: () => void;
-  files: string[];
-  currentFile: string | null;
-  onLoadPattern: (path: string) => void;
-  onNewPattern: () => void;
+  root: string | null;
+  entries: Record<string, DirEntry[]>;
+  expanded: Set<string>;
+  currentPath: string | null;
+  onOpenFolder: () => void;
+  onNewFile: () => void;
+  onRefresh: () => void;
+  onToggleDir: (path: string) => void;
+  onOpenPath: (path: string) => void;
 }
 
-export function Sidebar({
-  open,
-  onToggle,
-  files,
-  currentFile,
-  onLoadPattern,
-  onNewPattern,
-}: SidebarProps) {
-  return (
-    <div className={`sidebar ${open ? "sidebar-open" : "sidebar-closed"}`}>
-      <div className="sidebar-header">
-        <span className="sidebar-title">PATTERNS</span>
+// The file tree of the open folder
+export function Sidebar(props: SidebarProps) {
+  const { root, entries } = props;
+
+  const renderDir = (path: string, depth: number) => {
+    const list = entries[path];
+    if (!list) return <div className="tree-note" style={{ paddingLeft: 12 + depth * 14 }}>Loading...</div>;
+    if (list.length === 0 && depth === 0) return <div className="tree-note">No patterns in this folder yet</div>;
+    return list.map((entry) => {
+      const indent = { paddingLeft: 12 + depth * 14 };
+      if (entry.is_dir) {
+        const open = props.expanded.has(entry.path);
+        return (
+          <div key={entry.path}>
+            <button className="tree-row" style={indent} onClick={() => props.onToggleDir(entry.path)}>
+              <span className="tree-icon">{open ? "▾" : "▸"}</span>
+              <span className="tree-name">{entry.name}</span>
+            </button>
+            {open && renderDir(entry.path, depth + 1)}
+          </div>
+        );
+      }
+      return (
         <button
-          className="sidebar-toggle"
-          onClick={onToggle}
-          title={open ? "Collapse sidebar" : "Expand sidebar"}
+          key={entry.path}
+          className={`tree-row tree-file ${entry.path === props.currentPath ? "tree-current" : ""}`}
+          style={indent}
+          data-file-path={entry.path}
+          title={entry.path}
+          onClick={() => props.onOpenPath(entry.path)}
         >
-          {open ? "◂" : "▸"}
+          <span className="tree-icon">♫</span>
+          <span className="tree-name">{entry.name}</span>
         </button>
-      </div>
+      );
+    });
+  };
 
-      {open && (
-        <>
-          <button className="sidebar-new" onClick={onNewPattern}>
-            + New Pattern
+  return (
+    <aside className="sidebar">
+      <header className="sidebar-header">
+        <span className="sidebar-title" title={root ?? undefined}>
+          {root ? baseName(root) : "No folder"}
+        </span>
+        <span className="sidebar-actions">
+          <button className="icon-button" title="New pattern" onClick={props.onNewFile}>
+            +
           </button>
-
-          <div className="sidebar-list">
-            {files.length === 0 && (
-              <div className="sidebar-empty">No patterns found</div>
-            )}
-            {files.map((file) => (
-              <button
-                key={file}
-                className={`sidebar-item ${
-                  file === currentFile ? "sidebar-item-active" : ""
-                }`}
-                onClick={() => onLoadPattern(file)}
-                title={file}
-              >
-                <span className="sidebar-icon">♫</span>
-                <span className="sidebar-filename">{file}</span>
+          {root && (
+            <button className="icon-button" title="Refresh" onClick={props.onRefresh}>
+              ⟳
+            </button>
+          )}
+        </span>
+      </header>
+      <div className="sidebar-tree">
+        {root ? (
+          renderDir(root, 0)
+        ) : (
+          <div className="sidebar-empty">
+            <p>{isTauri ? "Open a folder to see your patterns here." : "Folders need the desktop app."}</p>
+            {isTauri && (
+              <button className="button" onClick={props.onOpenFolder}>
+                Open Folder...
               </button>
-            ))}
+            )}
           </div>
-
-          <div className="sidebar-footer">
-            <div className="sidebar-shortcut">Ctrl+Enter — Play</div>
-            <div className="sidebar-shortcut">Ctrl+. — Stop</div>
-            <div className="sidebar-shortcut">Ctrl+S — Save</div>
-          </div>
-        </>
+        )}
+      </div>
+      {root && (
+        <footer className="sidebar-footer">
+          <button className="link-button" onClick={props.onOpenFolder}>
+            Open another folder...
+          </button>
+        </footer>
       )}
-
-      <style>{`
-        .sidebar {
-          display: flex;
-          flex-direction: column;
-          height: 100%;
-          background: var(--bg-secondary);
-          border-right: 1px solid var(--border-subtle);
-          overflow: hidden;
-          transition: width 0.2s ease;
-        }
-
-        .sidebar-open {
-          width: var(--sidebar-width);
-        }
-
-        .sidebar-closed {
-          width: 32px;
-        }
-
-        .sidebar-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 10px 10px;
-          border-bottom: 1px solid var(--border-subtle);
-        }
-
-        .sidebar-title {
-          font-family: var(--font-ui);
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.12em;
-          color: var(--text-muted);
-        }
-
-        .sidebar-closed .sidebar-title {
-          display: none;
-        }
-
-        .sidebar-toggle {
-          width: 20px;
-          height: 20px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-size: 10px;
-          color: var(--text-muted);
-          border-radius: var(--radius-sm);
-          transition: all 0.15s ease;
-        }
-
-        .sidebar-toggle:hover {
-          background: var(--bg-surface);
-          color: var(--text-primary);
-        }
-
-        .sidebar-new {
-          margin: 8px 10px;
-          padding: 6px 12px;
-          font-family: var(--font-ui);
-          font-size: 12px;
-          font-weight: 500;
-          color: var(--accent);
-          border: 1px solid var(--accent-dim);
-          border-radius: var(--radius-md);
-          text-align: left;
-          transition: all 0.15s ease;
-        }
-
-        .sidebar-new:hover {
-          background: var(--accent-glow);
-          border-color: var(--accent);
-        }
-
-        .sidebar-list {
-          flex: 1;
-          overflow-y: auto;
-          padding: 4px 0;
-        }
-
-        .sidebar-empty {
-          padding: 16px;
-          font-family: var(--font-code);
-          font-size: 11px;
-          color: var(--text-muted);
-          text-align: center;
-        }
-
-        .sidebar-item {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          width: 100%;
-          padding: 6px 12px;
-          font-family: var(--font-code);
-          font-size: 12px;
-          color: var(--text-secondary);
-          text-align: left;
-          transition: all 0.1s ease;
-          border-left: 2px solid transparent;
-        }
-
-        .sidebar-item:hover {
-          background: var(--bg-surface);
-          color: var(--text-primary);
-        }
-
-        .sidebar-item-active {
-          color: var(--accent);
-          border-left-color: var(--accent);
-          background: var(--accent-glow);
-        }
-
-        .sidebar-icon {
-          flex-shrink: 0;
-          font-size: 11px;
-          opacity: 0.5;
-        }
-
-        .sidebar-filename {
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .sidebar-footer {
-          padding: 10px 12px;
-          border-top: 1px solid var(--border-subtle);
-        }
-
-        .sidebar-shortcut {
-          font-family: var(--font-code);
-          font-size: 10px;
-          color: var(--text-muted);
-          line-height: 1.8;
-        }
-      `}</style>
-    </div>
+    </aside>
   );
 }

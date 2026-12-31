@@ -1,0 +1,68 @@
+// Typed access to the Rust commands in src-tauri/src/lib.rs.
+// Everything here needs the Tauri window; check `isTauri` before calling.
+import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+
+export const isTauri = "__TAURI_INTERNALS__" in window;
+
+export interface DirEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+}
+
+export interface OpenedFile {
+  path: string;
+  content: string;
+}
+
+export interface LibraryInfo {
+  path: string;
+  files: number;
+  bytes: number;
+}
+
+export interface SampleFolder {
+  path: string;
+  /** Sound name -> absolute file paths */
+  sounds: Record<string, string[]>;
+}
+
+// Workspace and pattern files
+export const getWorkspace = () => invoke<string | null>("get_workspace");
+export const pickWorkspace = () => invoke<string | null>("pick_workspace");
+export const listDir = (path: string) => invoke<DirEntry[]>("list_dir", { path });
+export const readText = (path: string) => invoke<string>("read_text", { path });
+export const writeText = (path: string, content: string) => invoke<void>("write_text", { path, content });
+export const openFileDialog = () => invoke<OpenedFile | null>("open_file_dialog");
+export const saveFileDialog = (content: string, suggestedName: string) =>
+  invoke<string | null>("save_file_dialog", { content, suggestedName });
+
+// Sample library
+export const sampleLibraryInfo = () => invoke<LibraryInfo>("sample_library_info");
+export const revealSampleLibrary = () => invoke<void>("reveal_sample_library");
+export const sampleCacheLookup = (url: string) => invoke<string | null>("sample_cache_lookup", { url });
+export const sampleCacheStore = (url: string, bytes: Uint8Array) =>
+  invoke<void>("sample_cache_store", bytes, { headers: { "sample-url": url } });
+export const listSampleFolders = () => invoke<SampleFolder[]>("list_sample_folders");
+export const pickSampleFolder = () => invoke<SampleFolder | null>("pick_sample_folder");
+export const removeSampleFolder = (path: string) => invoke<void>("remove_sample_folder", { path });
+
+// Audio
+export const pickRecordingPath = (suggestedName: string) =>
+  invoke<string | null>("pick_recording_path", { suggestedName });
+export const writeRecording = (path: string, bytes: Uint8Array) =>
+  invoke<void>("write_recording", bytes, { headers: { "file-path": encodeURIComponent(path) } });
+export const sendOsc = (message: {
+  host: string;
+  port: number;
+  address: string;
+  args: Array<string | number | boolean>;
+  timestampMs: number;
+}) => invoke<void>("send_osc", message);
+
+/** URL the webview can load a local file from */
+export const fileUrl = (path: string) => convertFileSrc(path);
+
+export function baseName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
+}

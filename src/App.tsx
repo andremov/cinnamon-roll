@@ -1,12 +1,15 @@
-import { useState, useCallback, useRef } from "react";
-import { useStrudel } from "./hooks/useStrudel";
-import { usePatterns } from "./hooks/usePatterns";
-import { useMenus } from "./hooks/useMenus";
-import { Editor, EditorHandle } from "./components/Editor";
-import { Transport } from "./components/Transport";
-import { Visualizer } from "./components/Visualizer";
-import { Console, LogEntry } from "./components/Console";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Editor, type EditorHandle } from "./components/Editor";
 import { Sidebar } from "./components/Sidebar";
+import { Transport } from "./components/Transport";
+import { Console, type LogEntry } from "./components/Console";
+import { SamplesPanel } from "./components/SamplesPanel";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { useWorkspace } from "./hooks/useWorkspace";
+import { useMenus } from "./hooks/useMenus";
+import { baseName, isTauri, pickRecordingPath, writeRecording } from "./native";
+import { startRecording, type Recording } from "./strudel/recorder";
+import { initAudio } from "./strudel/setup";
 
 const DEFAULT_CODE = `// Welcome to Strudel Desktop
 // Press Ctrl+Enter to play, Ctrl+. to stop
@@ -15,141 +18,198 @@ stack(
   s("bd ~ bd ~, ~ sd ~ sd").bank("RolandTR808"),
   s("hh*8").gain(0.4),
   note("<c2 eb2 g1 bb1>(3,8)").s("sawtooth").lpf(800).gain(0.6)
-)`;
+)._punchcard()`;
+
+const MAX_LOG_ENTRIES = 300;
+const TABS = ["Console", "Samples", "Settings"] as const;
+type Tab = (typeof TABS)[number];
+
+let nextLogId = 0;
 
 export default function App() {
   const editorRef = useRef<EditorHandle>(null);
+  const recordingRef = useRef<Recording | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [tab, setTab] = useState<Tab>("Console");
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [code, setCode] = useState(DEFAULT_CODE);
+  const [playing, setPlaying] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [bpm, setBpm] = useState(120);
+  const [cycle, setCycle] = useState(0);
 
-  const addLog = useCallback((type: LogEntry["type"], message: string) => {
-    setLogs((prev) => [
-      ...prev,
-      { id: Date.now() + Math.random(), type, message, timestamp: new Date() },
-    ]);
+  const log = useCallback((message: string, type: LogEntry["type"] = "info") => {
+    setLogs((prev) => [...prev, { id: nextLogId++, type, message, time: new Date() }].slice(-MAX_LOG_ENTRIES));
   }, []);
 
-  const strudel = useStrudel({
-    onError: (err) => addLog("error", err),
-    onLog: (msg) => addLog("info", msg),
-    onEvalSuccess: () => addLog("success", "Pattern evaluated successfully"),
+  // Strudel reports evaluation, sample loading and errors through this event
+  useEffect(() => {
+    const onStrudelLog = (event: Event) => {
+      const { message, type } = (event as CustomEvent).detail;
+      // Upstream prints this once per synth note; it says nothing about the pattern
+      if (String(message).includes("Deprecation warning")) return;
+      log(String(message), type === "error" || type === "warning" ? type : "info");
+    };
+    document.addEventListener("strudel.log", onStrudelLog);
+    return () => document.removeEventListener("strudel.log", onStrudelLog);
+  }, [log]);
+
+  const workspace = useWorkspace({
+    blankCode: DEFAULT_CODE,
+    getCode: () => editorRef.current?.getCode() ?? DEFAULT_CODE,
+    setCode: (next) => editorRef.current?.setCode(next),
+    log,
   });
 
-  const patterns = usePatterns();
+  // Tempo and position come from the scheduler, since code can change them
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      setBpm(editor.getCps() * 60 * 4);
+      if (playing) setCycle(Math.max(0, Math.floor(editor.now())));
+    }, 200);
+    return () => clearInterval(timer);
+  }, [playing]);
 
-  const handleEvaluate = useCallback(
-    async (evalCode: string) => {
-      setCode(evalCode);
-      await strudel.evaluate(evalCode);
-    },
-    [strudel]
-  );
+  const play = useCallback(() => editorRef.current?.evaluate(), []);
+  const stop = useCallback(() => {
+    editorRef.current?.stop();
+    setCycle(0);
+  }, []);
 
-  const handleStop = useCallback(() => {
-    strudel.hush();
-  }, [strudel]);
-
-  const handleLoadPattern = useCallback(
-    async (path: string) => {
-      const content = await patterns.openFile(path);
-      if (content !== null) {
-        setCode(content);
-        editorRef.current?.setCode(content);
-        addLog("info", `Loaded: ${path.split(/[\\/]/).pop()}`);
+  const toggleRecording = useCallback(async () => {
+    try {
+      if (!recordingRef.current) {
+        await initAudio();
+        recordingRef.current = await startRecording();
+        setRecording(true);
+        log("Recording started");
+        return;
       }
-    },
-    [patterns, addLog]
-  );
-
-  const handleOpen = useCallback(async () => {
-    const content = await patterns.openFile();
-    if (content !== null) {
-      setCode(content);
-      editorRef.current?.setCode(content);
-      addLog("info", "Opened pattern");
+      const wav = recordingRef.current.stop();
+      recordingRef.current = null;
+      setRecording(false);
+      const name = `strudel-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.wav`;
+      if (isTauri) {
+        const path = await pickRecordingPath(name);
+        if (!path) return log("Recording discarded");
+        await writeRecording(path, wav);
+        log(`Recording saved to ${path}`);
+      } else {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+        link.download = name;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        log(`Recording downloaded as ${name}`);
+      }
+    } catch (err) {
+      recordingRef.current = null;
+      setRecording(false);
+      log(`Recording failed: ${err}`, "error");
     }
-  }, [patterns, addLog]);
+  }, [log]);
 
-  const handleNew = useCallback(() => {
-    setCode(DEFAULT_CODE);
-    editorRef.current?.setCode(DEFAULT_CODE);
-    patterns.newFile();
-  }, [patterns]);
-
-  const handleSave = useCallback(async () => {
-    const currentCode = editorRef.current?.getCode() ?? code;
-    await patterns.saveFile(currentCode);
-    addLog("info", `Saved: ${patterns.currentFile ?? "pattern"}`);
-  }, [patterns, code, addLog]);
-
-  const handleSaveAs = useCallback(async () => {
-    const currentCode = editorRef.current?.getCode() ?? code;
-    await patterns.saveAs(currentCode);
-    if (patterns.currentFile) {
-      addLog("info", `Saved as: ${patterns.currentFile}`);
-    }
-  }, [patterns, code, addLog]);
+  const toggleSidebar = useCallback(() => setSidebarOpen((open) => !open), []);
+  const togglePanel = useCallback(() => setPanelOpen((open) => !open), []);
 
   useMenus({
-    newPattern: handleNew,
-    openFile: handleOpen,
-    openPattern: handleLoadPattern,
-    refreshPatterns: patterns.loadPatternList,
-    save: handleSave,
-    saveAs: handleSaveAs,
-    play: () => handleEvaluate(editorRef.current?.getCode() ?? code),
-    stop: handleStop,
-    toggleSidebar: () => setSidebarOpen((s) => !s),
+    newFile: workspace.newFile,
+    openFile: workspace.openFile,
+    openFolder: workspace.openFolder,
+    openPath: workspace.openPath,
+    refresh: workspace.refresh,
+    save: workspace.save,
+    saveAs: workspace.saveAs,
+    play,
+    stop,
+    toggleRecording,
+    toggleSidebar,
+    togglePanel,
   });
 
+  // Ctrl+S is handled here because the editor has no save command. The other
+  // shortcuts are menu accelerators in the desktop app, so they are only
+  // bound here when running in a plain browser.
+  const shortcuts = useRef({ save: workspace.save, toggleSidebar, togglePanel });
+  shortcuts.current = { save: workspace.save, toggleSidebar, togglePanel };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "s" && isTauri) shortcuts.current.save();
+      else if (key === "b" && !isTauri) shortcuts.current.toggleSidebar();
+      else if (key === "j" && !isTauri) shortcuts.current.togglePanel();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const dirty = code !== workspace.savedCode;
+
   return (
-    <div className="app-layout" data-sidebar={sidebarOpen ? "open" : "closed"}>
+    <div className="app" data-sidebar={sidebarOpen ? "open" : "closed"}>
       <Sidebar
-        open={sidebarOpen}
-        onToggle={() => setSidebarOpen((s) => !s)}
-        files={patterns.files}
-        currentFile={patterns.currentFile}
-        onLoadPattern={handleLoadPattern}
-        onNewPattern={handleNew}
+        root={workspace.root}
+        entries={workspace.entries}
+        expanded={workspace.expanded}
+        currentPath={workspace.currentPath}
+        onOpenFolder={workspace.openFolder}
+        onNewFile={workspace.newFile}
+        onRefresh={workspace.refresh}
+        onToggleDir={workspace.toggleDir}
+        onOpenPath={workspace.openPath}
       />
-      <div className="main-area">
+      <main className="main">
         <Transport
-          isPlaying={strudel.isPlaying}
-          bpm={strudel.cps * 60 * 4}
-          currentCycle={strudel.currentCycle}
-          onPlay={() => handleEvaluate(editorRef.current?.getCode() ?? code)}
-          onStop={handleStop}
-          onBpmChange={(bpm) => strudel.setCps(bpm / 60 / 4)}
-          onSave={handleSave}
-          onSaveAs={handleSaveAs}
-          currentFile={patterns.currentFile}
+          playing={playing}
+          recording={recording}
+          bpm={bpm}
+          cycle={cycle}
+          fileName={workspace.currentPath ? baseName(workspace.currentPath) : "Untitled"}
+          dirty={dirty}
+          panelOpen={panelOpen}
+          onPlay={play}
+          onStop={stop}
+          onToggleRecording={toggleRecording}
+          onBpmChange={(next) => editorRef.current?.setCps(next / 60 / 4)}
+          onTogglePanel={togglePanel}
         />
-        <div className="content-area">
-          <div className="editor-pane">
-            <Editor
-              ref={editorRef}
-              initialCode={code}
-              onEvaluate={handleEvaluate}
-              onStop={handleStop}
-              activeHaps={strudel.activeHaps}
-            />
-          </div>
-          <div className="right-pane">
-            <div className="visualizer-pane">
-              <Visualizer
-                analyserNode={strudel.analyserNode}
-                activeHaps={strudel.activeHaps}
-                isPlaying={strudel.isPlaying}
-                cps={strudel.cps}
-              />
-            </div>
-            <div className="console-pane">
-              <Console logs={logs} onClear={() => setLogs([])} />
-            </div>
-          </div>
+        <div className="editor-pane">
+          <Editor ref={editorRef} initialCode={DEFAULT_CODE} onCodeChange={setCode} onPlayingChange={setPlaying} />
         </div>
-      </div>
+        {panelOpen && (
+          <div className="panel">
+            <div className="panel-tabs">
+              {TABS.map((name) => (
+                <button
+                  key={name}
+                  className={`panel-tab ${name === tab ? "is-active" : ""}`}
+                  onClick={() => setTab(name)}
+                >
+                  {name}
+                </button>
+              ))}
+              {tab === "Console" && (
+                <button className="link-button panel-clear" onClick={() => setLogs([])}>
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="panel-body" key={tab}>
+              {tab === "Console" && <Console logs={logs} />}
+              {tab === "Samples" && <SamplesPanel log={log} />}
+              {tab === "Settings" && (
+                <SettingsPanel onThemeChange={(theme) => editorRef.current?.setTheme(theme)} log={log} />
+              )}
+            </div>
+          </div>
+        )}
+      </main>
     </div>
   );
 }

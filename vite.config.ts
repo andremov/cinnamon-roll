@@ -23,6 +23,8 @@ export default defineConfig({
       "@strudel/webaudio",
       "@strudel/tonal",
       "@strudel/codemirror",
+      "@strudel/draw",
+      "@strudel/midi",
     ],
   },
 });
