@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { confirm } from "../components/ConfirmDialog";
 import {
   baseName,
   getWorkspace,
@@ -264,11 +264,10 @@ export function useWorkspace(options: WorkspaceOptions) {
       const target = tabsRef.current.documents.find((document) => document.id === id);
       if (!target) return;
       if (isDirty(target) && isTauri) {
-        const discard = await ask(`Your changes to ${target.name} have not been saved.`, {
+        const discard = await confirm({
           title: "Close without saving?",
-          kind: "warning",
-          okLabel: "Close",
-          cancelLabel: "Cancel",
+          message: `Your changes to ${target.name} have not been saved.`,
+          confirmLabel: "Close",
         });
         if (!discard) return;
       }
@@ -353,10 +352,10 @@ export function useWorkspace(options: WorkspaceOptions) {
       const unsaved = tabsRef.current.documents.filter(isDirty);
       if (unsaved.length === 0) return true;
       const names = unsaved.map((document) => document.name).join(", ");
-      const agreed = await ask(`${reason}\n\nNot saved yet: ${names}`, {
+      const agreed = await confirm({
         title: "Save your patterns first?",
-        kind: "warning",
-        okLabel: "Save and Continue",
+        message: `${reason}\n\nNot saved yet: ${names}`,
+        confirmLabel: "Save and Continue",
         cancelLabel: "Not Now",
       });
       return agreed && saveAll();

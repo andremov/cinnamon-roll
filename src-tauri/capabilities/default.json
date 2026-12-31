@@ -9,8 +9,6 @@
     "core:default",
     "core:window:allow-start-dragging",
     "core:window:allow-start-resize-dragging",
-    "dialog:allow-ask",
-    "dialog:allow-message",
     "updater:allow-check",
     "updater:allow-download",
     "updater:allow-install"

@@ -10,7 +10,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { listen } from "@tauri-apps/api/event";
-import { ask } from "@tauri-apps/plugin-dialog";
 import {
   agentSend,
   agentStop,
@@ -29,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
 import { DEFAULT_MODEL, getAssistantModel } from "@/lib/assistantModel";
 import { cn } from "@/lib/utils";
+import { confirm } from "./ConfirmDialog";
 
 /** Code in the editor that a message points at */
 export interface CodeReference {
@@ -469,11 +469,10 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
 
   const deleteChat = useCallback(
     async (chat: AgentThread) => {
-      const confirmed = await ask(`"${chat.title}" will be deleted, and the assistant will forget it.`, {
+      const confirmed = await confirm({
         title: "Delete this chat?",
-        kind: "warning",
-        okLabel: "Delete",
-        cancelLabel: "Cancel",
+        message: `"${chat.title}" will be deleted, and the assistant will forget it.`,
+        confirmLabel: "Delete",
       });
       if (!confirmed) return;
       if (chat.id === chatIdRef.current) {

@@ -10,6 +10,7 @@ import { ContextMenu } from "./components/Menus";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel, type AgentPanelHandle, type CodeReference } from "./components/AgentPanel";
 import { isDirty, useWorkspace } from "./hooks/useWorkspace";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UnsavedDialog } from "./components/UnsavedDialog";
 import { useControl } from "./hooks/useControl";
 import { systemMenuBar, useMenus } from "./hooks/useMenus";
@@ -395,6 +396,7 @@ export default function App() {
         log={log}
       />
       <ContextMenu entriesFor={menus.contextMenu} />
+      <ConfirmDialog />
       <UnsavedDialog
         names={workspace.documents.filter(isDirty).map(({ name }) => name)}
         onSaveAll={workspace.saveAll}
