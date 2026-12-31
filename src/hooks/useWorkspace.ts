@@ -157,15 +157,29 @@ export function useWorkspace(options: WorkspaceOptions) {
     }
   }, []);
 
-  /** Called by the editor on every edit */
-  const edit = useCallback(
-    (code: string) => {
+  /** Records the code of an open document. The editor has to be told separately. */
+  const setCode = useCallback(
+    (id: string, code: string) => {
       const { documents, activeId } = tabsRef.current;
-      const active = documents.find((document) => document.id === activeId);
-      if (!active || active.code === code) return;
-      commit({ documents: documents.map((document) => (document === active ? { ...document, code } : document)), activeId });
+      const target = documents.find((document) => document.id === id);
+      if (!target || target.code === code) return;
+      commit({ documents: documents.map((document) => (document === target ? { ...document, code } : document)), activeId });
     },
     [commit]
+  );
+  /** Called by the editor on every edit */
+  const edit = useCallback((code: string) => setCode(tabsRef.current.activeId, code), [setCode]);
+
+  /** An open document as it is right now, or the active one if no id is given */
+  const getDocument = useCallback(((id?: string) =>
+    id === undefined ? getActive() : tabsRef.current.documents.find((document) => document.id === id)) as {
+    (): OpenDocument;
+    (id: string): OpenDocument | undefined;
+  }, []);
+  /** The open document that holds a file */
+  const findDocument = useCallback(
+    (path: string | null) => tabsRef.current.documents.find((document) => samePath(document.path, path)),
+    []
   );
 
   const activate = useCallback(
@@ -414,9 +428,9 @@ export function useWorkspace(options: WorkspaceOptions) {
     return () => clearTimeout(timer);
   }, [autoSaveOn, autoSave, tabs.documents]);
 
-  /** Saves the active tab to its file and returns the path. Throws instead of prompting. */
-  const saveCurrent = useCallback(async () => {
-    const { id, path, code } = getActive();
+  /** Saves a tab, or the active one, to its file and returns the path. Throws instead of prompting. */
+  const saveCurrent = useCallback(async (documentId: string = tabsRef.current.activeId) => {
+    const { id, path, code } = tabsRef.current.documents.find((document) => document.id === documentId) ?? getActive();
     if (!path) throw new Error("The editor holds an untitled pattern, so there is no file to save to");
     await writeText(path, code);
     markSaved(id, path, code);
@@ -481,6 +495,9 @@ export function useWorkspace(options: WorkspaceOptions) {
     documents: tabs.documents,
     activeDocument,
     edit,
+    setCode,
+    getDocument,
+    findDocument,
     activate,
     closeDocument,
     closeActive,

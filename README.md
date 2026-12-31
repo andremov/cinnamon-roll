@@ -40,9 +40,13 @@ The Assistant tab of the sidebar (Ctrl+Shift+A) is a chat with Claude. It runs [
 
 The assistant works in the open folder. It can read and edit files there, and it drives the app with the `strudel` command above: it reads the editor, puts code into it, plays it and reads back any error. Claude Code refuses other programs and files outside the folder. There are no approval prompts; edits to files in the open folder go through without asking.
 
-A new chat offers a few messages to start from. After later replies, Claude Code suggests what to ask next, shown in grey in the empty input; press Tab, or click the Tab button, to use it. This needs a version of Claude Code with `--prompt-suggestions`.
+Each message takes along the open pattern, its code, the tempo and its last error. A turn works on the tab it was sent from, even if you switch to another one. If you edit the code while the assistant works, its change is refused until it has read yours.
 
-Settings > Assistant picks the Claude model. Left on the default, Claude Code decides, following the open folder's `.claude/settings.json` if it names one.
+After a turn that changed a pattern, the chat shows the changed lines. Before and After play either version without touching the editor, and Undo puts the old code back. Code in replies can be played, inserted or copied. When a pattern fails to run, Fix this under the editor sends the error to the assistant. Messages sent while it is busy wait their turn.
+
+A new chat offers a few messages to start from, chosen to suit the pattern. After later replies, Claude Code suggests what to ask next, shown in grey in the empty input; press Tab, or click the Tab button, to use it. This needs a version of Claude Code with `--prompt-suggestions`.
+
+The list next to the send button, or Settings > Assistant, picks the Claude model. Left on the default, Claude Code decides, following the open folder's `.claude/settings.json` if it names one.
 
 ## Develop
 
@@ -72,7 +76,7 @@ The `TAURI_SIGNING_PRIVATE_KEY` repository secret signs updates. Its public half
 - `src/updates.ts` checks for new versions and installs them.
 - `src/native.ts` wraps the Rust commands in `src-tauri/src/lib.rs`.
 - `src-tauri/src/control.rs` is the local server behind the command-line tool, whose source is `src-tauri/src/bin/strudel.rs`. `src/hooks/useControl.ts` answers its requests in the window.
-- `src-tauri/src/agent.rs` runs Claude Code for the assistant; `src/components/AgentPanel.tsx` is the chat.
+- `src-tauri/src/agent.rs` runs Claude Code for the assistant; `src/components/AgentPanel.tsx` is the chat, with its parts in `src/components/assistant/`. `src/hooks/useAssistantEditor.ts` ties each turn to a tab and keeps what it changed.
 
 Pattern code is arbitrary JavaScript, so the Rust side only reads and writes inside the open folder or at a path picked in a native dialog.
 

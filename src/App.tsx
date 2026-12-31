@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Editor, type EditorHandle } from "./components/Editor";
+import { Editor, type EditorHandle, type EvalError } from "./components/Editor";
 import { FileTree } from "./components/FileTree";
 import { Sidebar, SIDEBAR_TABS, type SidebarTab } from "./components/Sidebar";
 import { TabBar } from "./components/TabBar";
@@ -10,6 +10,8 @@ import { ContextMenu } from "./components/Menus";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel, type AgentPanelHandle, type CodeReference } from "./components/AgentPanel";
 import { isDirty, useWorkspace } from "./hooks/useWorkspace";
+import { ErrorBar } from "./components/ErrorBar";
+import { AssistantEditorContext, useAssistantEditor } from "./hooks/useAssistantEditor";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UnsavedDialog } from "./components/UnsavedDialog";
 import { useControl } from "./hooks/useControl";
@@ -83,6 +85,10 @@ export default function App() {
   });
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [playing, setPlaying] = useState(false);
+  const [playedCode, setPlayedCode] = useState("");
+  const [evalError, setEvalError] = useState<EvalError | null>(null);
+  /** The error that was hidden with its close button */
+  const [hiddenError, setHiddenError] = useState<EvalError | null>(null);
   const [recording, setRecording] = useState(false);
   const [bpm, setBpm] = useState(120);
 
@@ -108,6 +114,14 @@ export default function App() {
     closeDocument: (id) => editorRef.current?.closeDocument(id),
     log,
   });
+  const assistant = useAssistantEditor({
+    editorRef,
+    workspace,
+    exampleCode: DEFAULT_CODE,
+    playing,
+    playedCode,
+    evalError,
+  });
   // The editor is created once, on the document that is open at launch
   const [initialDocument] = useState(workspace.activeDocument);
 
@@ -132,6 +146,11 @@ export default function App() {
   const askAboutSelection = () => {
     if (!sidebarOpen || sidebarTab !== "assistant") toggleAgent();
     agentRef.current?.addSelection();
+  };
+
+  const fixError = (message: string) => {
+    if (!sidebarOpen || sidebarTab !== "assistant") toggleAgent();
+    agentRef.current?.ask(`Fix this error: ${message}`);
   };
 
   // Tempo comes from the scheduler, since code can change it
@@ -203,31 +222,7 @@ export default function App() {
   const logsRef = useRef(logs);
   logsRef.current = logs;
   useControl({
-    status: () => {
-      const editor = editorRef.current;
-      return {
-        file: workspace.activeDocument.path,
-        dirty: isDirty(workspace.activeDocument),
-        workspace: workspace.root,
-        playing,
-        cpm: Math.round((editor?.getCps() ?? 0.5) * 6000) / 100,
-        cycle: playing && editor ? Math.max(0, Math.floor(editor.now())) : 0,
-      };
-    },
-    code: () => ({ code: editorRef.current?.getCode() ?? "" }),
-    "set-code": (args) => {
-      if (typeof args.code !== "string") throw new Error("Missing code");
-      editorRef.current?.setCode(args.code);
-      return {};
-    },
-    play: async (args) => {
-      const editor = editorRef.current;
-      if (!editor) throw new Error("The editor is not ready");
-      if (typeof args.code === "string") editor.setCode(args.code);
-      const error = await editor.evaluateChecked();
-      if (error) throw new Error(error);
-      return {};
-    },
+    ...assistant.controls,
     stop: () => {
       stop();
       return {};
@@ -237,12 +232,6 @@ export default function App() {
       const recent = count > 0 ? logsRef.current.slice(-count) : [];
       return { lines: recent.map((entry) => (entry.type === "info" ? entry.message : `[${entry.type}] ${entry.message}`)) };
     },
-    open: async (args) => {
-      if (typeof args.path !== "string") throw new Error("Missing path");
-      await workspace.forceOpen(args.path);
-      return { file: args.path };
-    },
-    save: async () => ({ file: await workspace.saveCurrent() }),
     sounds: (args) => ({ sounds: listSounds(typeof args.filter === "string" ? args.filter : "") }),
   });
 
@@ -342,9 +331,19 @@ export default function App() {
               initialDocument={initialDocument}
               onCodeChange={workspace.edit}
               onPlayingChange={setPlaying}
+              onPlayedCodeChange={setPlayedCode}
+              onEvalError={setEvalError}
               onAskAboutSelection={askAboutSelection}
             />
           </div>
+          {/* The assistant hears about its own errors, and usually fixes them before anyone could click */}
+          {assistant.activeError !== null && evalError !== hiddenError && !assistant.working && (
+            <ErrorBar
+              message={assistant.activeError}
+              onFix={isTauri ? () => fixError(assistant.activeError!) : undefined}
+              onDismiss={() => setHiddenError(evalError)}
+            />
+          )}
           {consoleOpen && (
             <>
               {consoleSize.handle}
@@ -369,14 +368,17 @@ export default function App() {
                 onToggleDir={workspace.toggleDir}
                 onOpenPath={workspace.openPath}
               />
-              <AgentPanel
-                ref={agentRef}
-                getSelection={getSelection}
-                open={sidebarOpen && sidebarTab === "assistant"}
-                actions={actions}
-                folder={workspace.root}
-                onTurnEnd={workspace.refresh}
-              />
+              <AssistantEditorContext value={assistant}>
+                <AgentPanel
+                  ref={agentRef}
+                  editor={assistant}
+                  getSelection={getSelection}
+                  open={sidebarOpen && sidebarTab === "assistant"}
+                  actions={actions}
+                  folder={workspace.root}
+                  onTurnEnd={workspace.refresh}
+                />
+              </AssistantEditorContext>
             </>
           )}
         </Sidebar>

@@ -49,7 +49,11 @@ You control the running app with the `strudel` command in your shell tool. It is
 - `strudel save` writes the editor contents back to the open file.
 - `strudel sounds [filter]` lists available sound names.
 
-The editor is what the person sees and hears. To change what is in it, write the complete new code to the draft file named below with the Write tool, then run `strudel play <draft file>` so they see and hear it, and check the result of that command: an evaluation error means the change did not take effect. The draft file is yours; it is not one of their pattern files. Read `strudel code` before editing, because they may have changed it since you last looked. Do not save over a file unless they ask you to keep the change.
+Each message starts with an <editor> block that the app adds: the pattern the person had open when they sent it, its code, the tempo, and its last error. They do not see the block, so do not mention it. The code in it is current, so there is no need to run `strudel status` or `strudel code` first. When it says the code is unchanged, it is as you last saw it.
+
+These commands act on that pattern for the whole turn, even if the person switches to another tab meanwhile. `strudel open` moves you to another pattern.
+
+The editor is what the person sees and hears. To change what is in it, write the complete new code to the draft file named below with the Write tool, then run `strudel play <draft file>` so they see and hear it, and check the result of that command: an evaluation error means the change did not take effect. The draft file is yours; it is not one of their pattern files. If they edit the code while you work, your change is refused; run `strudel code` and apply your change to what it prints. Do not save over a file unless they ask you to keep the change. The app shows them what you changed, with buttons to undo it and to compare how it sounds, so do not repeat the code in your reply.
 
 Keep replies short. They are reading in a narrow side panel while making music."#;
 
@@ -190,6 +194,9 @@ fn spawn(
     if let Ok(file) = control::control_file(app) {
         command.env("STRUDEL_CONTROL_FILE", file);
     }
+    // The `strudel` tool passes this on, so that the window can keep a chat's
+    // changes in the tab it was asked about
+    command.env("STRUDEL_CHAT", &thread);
     hide_console(&mut command);
 
     let mut child = command

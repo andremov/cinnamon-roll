@@ -58,7 +58,7 @@ fn control_file() -> Option<PathBuf> {
 }
 
 /// Sends one command and returns the HTTP status and parsed body
-fn request(command: &str, args: Value) -> Result<(u16, Value), String> {
+fn request(command: &str, mut args: Value) -> Result<(u16, Value), String> {
     const NOT_RUNNING: &str = "Cinnamon Roll is not running. Start the app and try again.";
 
     let file = control_file().ok_or("Could not work out where the app keeps control.json")?;
@@ -72,6 +72,10 @@ fn request(command: &str, args: Value) -> Result<(u16, Value), String> {
     let mut stream = TcpStream::connect(("127.0.0.1", port as u16)).map_err(|_| NOT_RUNNING)?;
     stream.set_read_timeout(Some(Duration::from_secs(40))).ok();
 
+    // The app sets this for its own assistant, to know which chat is asking
+    if let Ok(chat) = std::env::var("STRUDEL_CHAT") {
+        args["chat"] = Value::from(chat);
+    }
     let body = json!({ "command": command, "args": args }).to_string();
     // HTTP/1.0 keeps the response simple: no chunking, closed when complete
     write!(

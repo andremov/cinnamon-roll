@@ -1,7 +1,10 @@
 // Which Claude model the assistant runs on. It goes along with each message
-// (see components/AgentPanel.tsx), so a change applies from the next one.
+// (see components/AgentPanel.tsx), so a change applies from the next one. It
+// can be picked both in the settings and next to the message being written.
+import { useSyncExternalStore } from "react";
 
 const MODEL_KEY = "strudel-desktop.assistantModel";
+const listeners = new Set<() => void>();
 
 /** Leaves the choice to Claude Code. Not empty, since a select item cannot have an empty value. */
 export const DEFAULT_MODEL = "default";
@@ -22,4 +25,14 @@ export function getAssistantModel(): string {
 
 export function setAssistantModel(id: string) {
   localStorage.setItem(MODEL_KEY, id);
+  listeners.forEach((listener) => listener());
 }
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export const useAssistantModel = () => useSyncExternalStore(subscribe, getAssistantModel);

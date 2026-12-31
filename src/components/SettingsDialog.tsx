@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Hint } from "@/components/ui/tooltip";
-import { ASSISTANT_MODELS, getAssistantModel, setAssistantModel } from "@/lib/assistantModel";
+import { ASSISTANT_MODELS, setAssistantModel, useAssistantModel } from "@/lib/assistantModel";
 import { setAutoSave, useAutoSave } from "@/lib/autoSave";
 import { getLiveUpdate, setLiveUpdate } from "@/lib/liveUpdate";
 import { cn } from "@/lib/utils";
@@ -192,17 +192,14 @@ function ConnectionSettings({ log }: { log: Log }) {
 }
 
 function AssistantSettings() {
-  const [model, setModel] = useState(getAssistantModel);
+  const model = useAssistantModel();
 
   return (
     <SettingsGroup title="Claude">
       <SettingsRow label="Model">
         <Select
           value={model}
-          onValueChange={(id) => {
-            setAssistantModel(id);
-            setModel(id);
-          }}
+          onValueChange={setAssistantModel}
         >
           <SelectTrigger size="sm" className={selectTrigger} aria-label="Model">
             <SelectValue />

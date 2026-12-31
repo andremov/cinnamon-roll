@@ -82,6 +82,9 @@ export const closePromptShown = () => invoke<void>("close_prompt_shown");
 export const closeWindow = () => invoke<void>("close_window");
 export const discardAndClose = () => invoke<void>("discard_and_close");
 
+/** Opens a web page in the computer's own browser */
+export const openUrl = (url: string) => invoke<void>("open_url", { url });
+
 // Command-line tool and assistant
 export const controlReply = (id: number, result: unknown) => invoke<void>("control_reply", { id, result });
 

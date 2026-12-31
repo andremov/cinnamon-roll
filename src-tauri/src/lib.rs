@@ -360,6 +360,25 @@ async fn reveal_sample_library(app: AppHandle) -> CmdResult<()> {
         .map_err(err("Could not open the folder"))
 }
 
+/// Opens a link from the assistant's replies in the person's own browser.
+/// Only web addresses: the system would also open files and programs.
+#[tauri::command]
+async fn open_url(url: String) -> CmdResult<()> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("Only web addresses can be opened".into());
+    }
+    let mut command = if cfg!(target_os = "windows") {
+        let mut command = std::process::Command::new("rundll32");
+        command.arg("url.dll,FileProtocolHandler");
+        command
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else {
+        std::process::Command::new("xdg-open")
+    };
+    command.arg(url).spawn().map(|_| ()).map_err(err("Could not open the link"))
+}
+
 #[derive(Serialize)]
 struct SampleFolder {
     path: String,
@@ -568,6 +587,7 @@ pub fn run() {
             sample_cache_lookup,
             sample_cache_store,
             reveal_sample_library,
+            open_url,
             list_sample_folders,
             pick_sample_folder,
             remove_sample_folder,

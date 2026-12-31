@@ -26,7 +26,10 @@ export interface EditorHandle {
   getCode(): string;
   /** The selected code, or the line the cursor is on if nothing is selected. Null if that is blank. */
   getSelection(): EditorSelection | null;
-  setCode(code: string): void;
+  /** Replaces the code of an open document, which need not be the one on show */
+  setCode(id: string, code: string): void;
+  /** Puts code over the selection, or below the cursor's line if nothing is selected */
+  insert(code: string): void;
   /**
    * Switches the editor to another open document. Each document keeps its own
    * undo history and cursor; `code` is used when the editor has not shown the
@@ -36,8 +39,11 @@ export interface EditorHandle {
   /** Forgets what the editor kept for a document that has been closed */
   closeDocument(id: string): void;
   evaluate(): void;
-  /** Evaluates and resolves with the error message, or null if the code ran */
-  evaluateChecked(): Promise<string | null>;
+  /**
+   * Plays code and resolves with the error message, or null if it ran. `id` is
+   * the document the code is in, if it is in one; the editor is left as it is.
+   */
+  play(code: string, id: string | null): Promise<string | null>;
   stop(): void;
   /** Cycles per second of the running scheduler */
   getCps(): number;
@@ -48,11 +54,21 @@ export interface EditorHandle {
   updateSettings(settings: Record<string, unknown>): void;
 }
 
+/** Code that could not be run, and the document it is in, if any */
+export interface EvalError {
+  documentId: string | null;
+  message: string;
+}
+
 interface EditorProps {
   /** The document the editor starts on */
   initialDocument: { id: string; code: string };
   onCodeChange: (code: string) => void;
   onPlayingChange: (playing: boolean) => void;
+  /** Other code is playing now */
+  onPlayedCodeChange: (code: string) => void;
+  /** The last code to be run had an error, or null once some has run without */
+  onEvalError: (error: EvalError | null) => void;
   /** The button that appears over a finished selection was clicked */
   onAskAboutSelection: () => void;
 }
@@ -76,11 +92,23 @@ function seedEditorSettings() {
   localStorage.setItem(DEFAULTS_KEY, "1");
 }
 
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Where the transpiler found notes to highlight, and the visuals and sliders to draw */
+interface PlaybackMarks {
+  miniLocations: unknown[];
+  widgets: { type: string }[];
+}
+
+function showPlaybackMarks(view: any, { miniLocations, widgets }: PlaybackMarks) {
+  updateMiniLocations(view, miniLocations);
+  updateWidgets(view, widgets.filter((widget) => widget.type !== "slider"));
+  updateSliderWidgets(view, widgets.filter((widget) => widget.type === "slider"));
+}
+
 /** Takes the highlights, inline visuals and sliders of the playing pattern out of the editor */
 function clearPlaybackMarks(view: any) {
-  updateMiniLocations(view, []);
-  updateWidgets(view, []);
-  updateSliderWidgets(view, []);
+  showPlaybackMarks(view, { miniLocations: [], widgets: [] });
 }
 
 // Wraps Strudel's own editor, which handles evaluation, scheduling, note
@@ -109,7 +137,13 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
   /** The document whose code is playing, which is the one highlights belong to */
   const evaluatedIdRef = useRef<string | null>(null);
   /** The document whose code is being evaluated */
-  const evaluatingIdRef = useRef(props.initialDocument.id);
+  const evaluatingIdRef = useRef<string | null>(props.initialDocument.id);
+  /** Code about to be run that is not what the editor shows, and the document it is in, if any */
+  const unseenRunRef = useRef<{ code: string; id: string | null } | null>(null);
+  /** Marks of a document that was run while another was on show, for when it is shown */
+  const unseenMarksRef = useRef<(PlaybackMarks & { code: string; id: string | null }) | null>(null);
+  const reportedErrorRef = useRef<unknown>(undefined);
+  const playedCodeRef = useRef("");
   const liveUpdateRef = useRef<ReturnType<typeof createLiveUpdate> | null>(null);
 
   useEffect(() => {
@@ -131,7 +165,16 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     const mirror = new StrudelMirror({
       root,
       initialCode: propsRef.current.initialDocument.code,
-      transpiler,
+      transpiler: (code: string, options: unknown) => {
+        const unseen = unseenRunRef.current;
+        unseenRunRef.current = null;
+        unseenMarksRef.current = null;
+        const result = transpiler(code, options);
+        if (unseen?.code !== code) return result;
+        // Its marks point at places in code that the editor is not showing
+        unseenMarksRef.current = { ...unseen, miniLocations: result.miniLocations, widgets: result.widgets };
+        return { ...result, miniLocations: [], widgets: [] };
+      },
       onSchedule: webaudioOutput,
       getTime: () => getAudioContext().currentTime,
       drawTime: [-2, 2],
@@ -140,7 +183,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       solo: false,
       prebake,
       beforeEval: ({ code }: { code: string }) => {
-        evaluatingIdRef.current = currentIdRef.current;
+        const unseen = unseenRunRef.current;
+        evaluatingIdRef.current = unseen?.code === code ? unseen.id : currentIdRef.current;
         liveUpdateRef.current?.noteRun(code);
         return initAudio();
       },
@@ -150,10 +194,21 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         if (evaluatedIdRef.current !== currentIdRef.current) clearPlaybackMarks(mirrorRef.current.editor);
       },
       onToggle: (started: boolean) => propsRef.current.onPlayingChange(started),
-      onUpdateState: () => {
+      onUpdateState: (state: { evalError?: unknown; activeCode: string }) => {
         // Fires on every edit; the constructor also fires it before `mirror` exists
         if (!mirrorRef.current) return;
         propsRef.current.onCodeChange(mirrorRef.current.code);
+        const { evalError, activeCode } = state;
+        if (evalError !== reportedErrorRef.current) {
+          reportedErrorRef.current = evalError;
+          propsRef.current.onEvalError(
+            evalError ? { documentId: evaluatingIdRef.current, message: errorText(evalError) } : null
+          );
+        }
+        if (activeCode !== playedCodeRef.current) {
+          playedCodeRef.current = activeCode;
+          propsRef.current.onPlayedCodeChange(activeCode);
+        }
         liveUpdateRef.current?.schedule();
       },
     });
@@ -191,7 +246,36 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     ref,
     () => ({
       getCode: () => mirrorRef.current?.code ?? "",
-      setCode: (code) => mirrorRef.current?.setCode(code),
+      setCode: (id, code) => {
+        if (id === currentIdRef.current) return mirrorRef.current?.setCode(code);
+        const state = statesRef.current.get(id);
+        // One that has not been on show yet gets its code when it is
+        if (!state) return;
+        statesRef.current.set(id, state.update({ changes: { from: 0, to: state.doc.length, insert: code } }).state);
+      },
+      insert: (code) => {
+        const view = mirrorRef.current?.editor;
+        if (!view) return;
+        const { state } = view;
+        let { from, to } = state.selection.main;
+        let insert = code;
+        if (from === to) {
+          const line = state.doc.lineAt(to);
+          if (line.text.trim()) {
+            from = to = line.to;
+            insert = `\n${code}`;
+          } else {
+            from = line.from;
+            to = line.to;
+          }
+        }
+        view.dispatch({
+          changes: { from, to, insert },
+          selection: { anchor: from + insert.length },
+          scrollIntoView: true,
+        });
+        view.focus();
+      },
       getSelection: () => {
         const state: EditorState | undefined = mirrorRef.current?.editor.state;
         if (!state) return null;
@@ -239,6 +323,14 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
           if (currentIdRef.current === id && evaluatedIdRef.current !== id) clearPlaybackMarks(view);
         };
         clearMarks();
+        const unseen = unseenMarksRef.current;
+        if (unseen && unseen.id === id && evaluatedIdRef.current === id && unseen.code === code) {
+          unseenMarksRef.current = null;
+          // Strudel puts these back itself when settings are applied
+          mirror.miniLocations = unseen.miniLocations;
+          mirror.widgets = unseen.widgets;
+          showPlaybackMarks(view, unseen);
+        }
         if (version !== current) {
           mirror.updateSettings(codemirrorSettings.get());
           // Strudel puts the highlights back a moment after settings are applied
@@ -252,12 +344,18 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         if (evaluatedIdRef.current === id) evaluatedIdRef.current = null;
       },
       evaluate: () => mirrorRef.current?.evaluate(),
-      evaluateChecked: async () => {
+      play: async (code, id) => {
         const mirror = mirrorRef.current;
         if (!mirror) return "The editor is not ready";
-        await mirror.evaluate();
+        if (!code.trim()) return "There is no code to play";
+        if (id === currentIdRef.current && code === mirror.code) {
+          await mirror.evaluate();
+        } else {
+          unseenRunRef.current = { code, id };
+          await mirror.repl.evaluate(code);
+        }
         const error = mirror.repl.state.evalError;
-        return error ? String(error.message ?? error) : null;
+        return error ? errorText(error) : null;
       },
       stop: () => mirrorRef.current?.stop(),
       getCps: () => mirrorRef.current?.repl.scheduler.cps ?? 0.5,
