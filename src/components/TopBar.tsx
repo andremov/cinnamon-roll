@@ -100,7 +100,7 @@ export function TopBar(props: TopBarProps) {
         />
       )}
       <div className="flex min-w-0 items-center gap-1.5">
-        <img src={appIcon} alt="" draggable={false} className="pointer-events-none size-5 shrink-0" />
+        <img src={appIcon} alt="" draggable={false} className="pointer-events-none size-[26px] shrink-0" />
         {props.menus && <MenuBar menus={props.menus} />}
       </div>
 

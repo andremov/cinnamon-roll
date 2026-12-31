@@ -5,7 +5,7 @@ import type { MenuEntry, MenuGroup } from "../hooks/useMenus";
 const CONTENT =
   "z-50 max-w-80 min-w-48 rounded-md border bg-popover p-1 text-popover-foreground shadow-[0_8px_24px_var(--color-shade)] select-none animate-in fade-in-0 duration-100";
 const ITEM =
-  "flex cursor-default items-center gap-6 rounded-sm px-2 py-1 text-xs outline-hidden data-highlighted:bg-highlight-surface data-highlighted:text-highlight";
+  "flex cursor-default items-center gap-6 rounded-sm px-2 py-1 text-[13px] outline-hidden data-highlighted:bg-highlight-surface data-highlighted:text-highlight";
 
 // A menu takes the focus while it is open. This gives it back afterwards and
 // only then runs the chosen item, so that Copy still has something to copy.
@@ -87,7 +87,7 @@ export function MenuBar({ menus }: { menus: MenuGroup[] }) {
       {menus.map((menu) => (
         <Menubar.Menu key={menu.label} value={menu.label}>
           <Menubar.Trigger
-            className="h-7 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
+            className="h-[30px] rounded-md px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
             // Keeps the focus where it is until the menu opens
             onMouseDown={(event) => event.preventDefault()}
           >
