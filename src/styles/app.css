@@ -18,6 +18,9 @@
 @custom-variant titlebar-mac (&:where([data-titlebar="mac"] *));
 @custom-variant maximized (&:where([data-maximized] *));
 
+/* While one of the app's menus is open (see components/Menus.tsx) */
+@custom-variant menu-open (&:where([data-menu-open] *));
+
 /* Colours are set here directly, not through --background and --foreground as
    shadcn does by default: Strudel's editor themes set those two on :root.
    These are the values of the default theme, Faceplate. The other themes

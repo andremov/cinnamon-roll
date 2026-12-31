@@ -6,15 +6,16 @@ import { TabBar } from "./components/TabBar";
 import { TopBar } from "./components/TopBar";
 import { StatusBar } from "./components/StatusBar";
 import { Console, type LogEntry } from "./components/Console";
+import { ContextMenu } from "./components/Menus";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel, type AgentPanelHandle, type CodeReference } from "./components/AgentPanel";
 import { isDirty, useWorkspace } from "./hooks/useWorkspace";
 import { UnsavedDialog } from "./components/UnsavedDialog";
 import { useControl } from "./hooks/useControl";
-import { menuInTopBar, useMenus } from "./hooks/useMenus";
+import { systemMenuBar, useMenus } from "./hooks/useMenus";
 import { useTitleBar } from "./hooks/useTitleBar";
 import { useResizable } from "./hooks/useResizable";
-import { isTauri, pickRecordingPath, writeRecording } from "./native";
+import { closeWindow, isTauri, pickRecordingPath, writeRecording } from "./native";
 import { startRecording, type Recording } from "./strudel/recorder";
 import { checkForUpdate, installUpdate } from "./updates";
 import { initAudio, listSounds } from "./strudel/setup";
@@ -31,9 +32,8 @@ stack(
 const MAX_LOG_ENTRIES = 300;
 const SIDEBAR_TAB_KEY = "strudel-desktop.sidebarTab";
 
-/** Whether a pane is showing, remembered between launches */
-function usePaneOpen(name: string, initial: boolean) {
-  const key = `strudel-desktop.${name}Open`;
+/** Whether a pane is showing, remembered between launches under `key` */
+function usePaneOpen(key: string, initial: boolean) {
   const [open, setOpen] = useState(() => {
     const stored = localStorage.getItem(key);
     return stored === null ? initial : stored === "1";
@@ -55,8 +55,10 @@ export default function App() {
   const editorRef = useRef<EditorHandle>(null);
   const agentRef = useRef<AgentPanelHandle>(null);
   const recordingRef = useRef<Recording | null>(null);
-  const [sidebarOpen, toggleSidebar] = usePaneOpen("sidebar", true);
-  const [consoleOpen, toggleConsole] = usePaneOpen("console", true);
+  const [sidebarOpen, toggleSidebar] = usePaneOpen("strudel-desktop.sidebarOpen", true);
+  // The console used to start open, and was remembered under "consoleOpen". The
+  // status bar shows its latest line while it is closed.
+  const [consoleOpen, toggleConsole] = usePaneOpen("strudel-desktop.consoleShown", false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>(() => {
     const stored = localStorage.getItem(SIDEBAR_TAB_KEY) as SidebarTab;
     return SIDEBAR_TABS.includes(stored) ? stored : "files";
@@ -244,7 +246,7 @@ export default function App() {
   });
 
   useTitleBar();
-  const openMenu = useMenus({
+  const menus = useMenus({
     newFile: workspace.newFile,
     openFile: workspace.openFile,
     openFolder: workspace.openFolder,
@@ -265,12 +267,12 @@ export default function App() {
   });
 
   // Ctrl+S is handled here because the editor has no save command. The other
-  // shortcuts belong to the menu bar where the desktop app has one, so they
-  // are only bound here in a plain browser, or where the menu is a button.
+  // shortcuts belong to the system's menu bar where there is one, so they are
+  // only bound here where the app draws its own.
   const shortcuts = useRef<Record<string, (() => void) | undefined>>({});
   shortcuts.current = {
     s: isTauri ? workspace.save : undefined,
-    ...(isTauri && !menuInTopBar
+    ...(systemMenuBar
       ? {}
       : {
           n: workspace.newFile,
@@ -285,6 +287,7 @@ export default function App() {
           "shift+e": toggleFiles,
           "shift+a": toggleAgent,
           l: askAboutSelection,
+          q: isTauri ? closeWindow : undefined,
         }),
   };
   useEffect(() => {
@@ -313,7 +316,7 @@ export default function App() {
         onBpmChange={(next) => editorRef.current?.setCps(next / 60 / 4)}
         onToggleSidebar={toggleSidebar}
         onOpenSettings={openSettings}
-        onOpenMenu={openMenu}
+        menus={systemMenuBar ? undefined : menus.main}
       />
       <div
         className="flex min-h-0 afterhours:px-1.5"
@@ -390,6 +393,7 @@ export default function App() {
         onInstallUpdate={startUpdate}
         log={log}
       />
+      <ContextMenu entriesFor={menus.contextMenu} />
       <UnsavedDialog
         names={workspace.documents.filter(isDirty).map(({ name }) => name)}
         onSaveAll={workspace.saveAll}

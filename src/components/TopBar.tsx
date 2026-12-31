@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Circle, Menu, PanelRight, Play, Settings, Square } from "lucide-react";
+import { Circle, PanelRight, Play, Settings, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { CycleMeter } from "./CycleMeter";
+import { MenuBar } from "./Menus";
+import type { MenuGroup } from "../hooks/useMenus";
 import { ownTitleBar, resizeWindowFromTop } from "../hooks/useTitleBar";
 import { isMac } from "../native";
 
@@ -19,8 +21,8 @@ interface TopBarProps {
   onBpmChange: (bpm: number) => void;
   onToggleSidebar: () => void;
   onOpenSettings: () => void;
-  /** Opens the main menu at a point in the window. Only given where there is no menu bar. */
-  onOpenMenu?: (x: number, y: number) => void;
+  /** The main menus. Left out where the system has a menu bar for them. */
+  menus?: MenuGroup[];
 }
 
 const MIN_BPM = 20;
@@ -69,8 +71,8 @@ function TempoField({ bpm, onChange }: { bpm: number; onChange: (bpm: number) =>
   );
 }
 
-// The bar across the top of the window: playback in the middle, and settings
-// and the sidebar button at the end. On Windows and macOS it is also
+// The bar across the top of the window: the main menus, playback in the
+// middle, and settings and the sidebar button at the end. On Windows and macOS it is also
 // the window's title bar: the window is dragged by it, and the system draws
 // its own buttons over one end (see hooks/useTitleBar.ts).
 export function TopBar(props: TopBarProps) {
@@ -84,7 +86,7 @@ export function TopBar(props: TopBarProps) {
         "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-b border-hairline bg-panel px-2.5",
         // Afterhours has no bar: its buttons sit on the window itself
         "afterhours:border-transparent afterhours:bg-transparent",
-        "titlebar:relative titlebar:[app-region:drag] titlebar:select-none titlebar:[&_:is(button,input)]:[app-region:no-drag]",
+        "titlebar:relative titlebar:[app-region:drag] menu-open:[app-region:no-drag] titlebar:select-none titlebar:[&_:is(button,input)]:[app-region:no-drag]",
         "titlebar-mac:pl-20 titlebar-windows:pr-[calc(var(--window-controls-width,0px)+6px)]"
       )}
       data-tauri-drag-region={isMac && ownTitleBar ? "" : undefined}
@@ -97,24 +99,7 @@ export function TopBar(props: TopBarProps) {
         />
       )}
       <div className="flex min-w-0 items-center gap-1.5">
-        {props.onOpenMenu && (
-          <Hint label="Menu">
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              aria-label="Menu"
-              aria-haspopup="menu"
-              // Keeps the focus where it is, so Edit > Copy still has something to copy
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={(event) => {
-                const box = event.currentTarget.getBoundingClientRect();
-                props.onOpenMenu?.(box.left, box.bottom + 4);
-              }}
-            >
-              <Menu />
-            </Button>
-          </Hint>
-        )}
+        {props.menus && <MenuBar menus={props.menus} />}
       </div>
 
       <div className="flex items-center gap-2">

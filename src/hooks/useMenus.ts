@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { LogicalPosition } from "@tauri-apps/api/dpi";
+import { useEffect, useMemo, useRef } from "react";
 import { Menu, type MenuItemOptions, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
-import { baseName, closeWindow, isTauri, isWindows } from "../native";
+import { copy, cut, paste, selectAll } from "../lib/clipboard";
+import { baseName, closeWindow, isMac, isTauri } from "../native";
 
 export interface MenuActions {
   newFile: () => void;
@@ -23,150 +23,131 @@ export interface MenuActions {
   openSettings: () => void;
 }
 
-type Item = MenuItemOptions | PredefinedMenuItemOptions;
-type SimpleAction = keyof Omit<MenuActions, "openPath">;
+export interface MenuItem {
+  label: string;
+  /** Written as "Ctrl+Shift+O". Shown only: the window binds the keys. */
+  shortcut?: string;
+  run: () => void;
+  /** The system's own version of this item, for the macOS menu bar */
+  system?: "Cut" | "Copy" | "Paste" | "SelectAll";
+  /** Set where the window handles the keys even when there is a system menu bar */
+  boundByWindow?: boolean;
+}
+export type MenuEntry = MenuItem | "separator";
 
-const SEPARATOR: Item = { item: "Separator" };
-const CLIPBOARD: Item[] = [{ item: "Cut" }, { item: "Copy" }, { item: "Paste" }, { item: "SelectAll" }];
+export interface MenuGroup {
+  label: string;
+  entries: MenuEntry[];
+}
 
-/**
- * True where the menus have no menu bar to live in. On Windows the top bar
- * takes the place of the title bar and the menu bar under it, so the menus
- * open from a button and their shortcuts are bound by the window itself.
- */
-export const menuInTopBar = isTauri && isWindows;
+/** macOS keeps its menus at the top of the screen. Elsewhere the top bar draws them. */
+export const systemMenuBar = isTauri && isMac;
 
-// Installs the main menu and the right-click menus. Menus are native, so
-// they only exist inside the Tauri window. Returns a function that opens the
-// main menu at a point in the window, where it is not a menu bar.
-// Save, Play and Stop have no accelerator here because the window already
-// handles Ctrl+S, Ctrl+Enter and Ctrl+. itself; a second binding would run
-// them twice.
+const CLIPBOARD: MenuItem[] = [
+  { label: "Cut", shortcut: "Ctrl+X", run: cut, system: "Cut" },
+  { label: "Copy", shortcut: "Ctrl+C", run: copy, system: "Copy" },
+  { label: "Paste", shortcut: "Ctrl+V", run: paste, system: "Paste" },
+  { label: "Select All", shortcut: "Ctrl+A", run: selectAll, system: "SelectAll" },
+];
+
+function toSystemItem(entry: MenuEntry): MenuItemOptions | PredefinedMenuItemOptions {
+  if (entry === "separator") return { item: "Separator" };
+  if (entry.system) return { item: entry.system };
+  return {
+    text: entry.label,
+    // A second binding for the same keys would run the action twice
+    accelerator: entry.boundByWindow ? undefined : entry.shortcut?.replace("Ctrl", "CmdOrCtrl"),
+    action: () => entry.run(),
+  };
+}
+
+// What is in the main menus and the right-click menus. components/Menus.tsx
+// draws them, except for the main menus on macOS, which are installed here.
 export function useMenus(actions: MenuActions) {
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
-  const [mainMenu, setMainMenu] = useState<Menu | null>(null);
 
-  useEffect(() => {
-    if (!isTauri) return;
-    const run = (name: SimpleAction) => () => actionsRef.current[name]();
+  const menus = useMemo(() => {
+    const run = (name: keyof Omit<MenuActions, "openPath">) => () => actionsRef.current[name]();
 
-    const playback: Item[] = [
-      { id: "play", text: "Play", action: run("play") },
-      { id: "stop", text: "Stop", action: run("stop") },
+    const play: MenuItem = { label: "Play", shortcut: "Ctrl+Enter", run: run("play"), boundByWindow: true };
+    const stop: MenuItem = { label: "Stop", shortcut: "Ctrl+.", run: run("stop"), boundByWindow: true };
+    const newPattern: MenuItem = { label: "New Pattern", shortcut: "Ctrl+N", run: run("newFile") };
+    const openFolder: MenuItem = { label: "Open Folder...", shortcut: "Ctrl+Shift+O", run: run("openFolder") };
+    const ask: MenuItem = {
+      label: "Ask Assistant About Selection",
+      shortcut: "Ctrl+L",
+      run: run("askAboutSelection"),
+    };
+
+    const main: MenuGroup[] = [
+      {
+        label: "File",
+        entries: [
+          newPattern,
+          { label: "Open File...", shortcut: "Ctrl+O", run: run("openFile") },
+          openFolder,
+          { label: "Close Tab", shortcut: "Ctrl+W", run: run("closeTab") },
+          "separator",
+          { label: "Save", shortcut: "Ctrl+S", run: run("save"), boundByWindow: true },
+          { label: "Save As...", shortcut: "Ctrl+Shift+S", run: run("saveAs") },
+          "separator",
+          { label: "Settings...", shortcut: "Ctrl+,", run: run("openSettings") },
+          // The system's own Quit item exits without asking about unsaved edits
+          ...(isTauri
+            ? (["separator", { label: "Quit", shortcut: "Ctrl+Q", run: closeWindow }] satisfies MenuEntry[])
+            : []),
+        ],
+      },
+      { label: "Edit", entries: [...CLIPBOARD, "separator", ask] },
+      {
+        label: "Playback",
+        entries: [
+          play,
+          stop,
+          "separator",
+          { label: "Start / Stop Recording", shortcut: "Ctrl+Shift+R", run: run("toggleRecording") },
+        ],
+      },
+      {
+        label: "View",
+        entries: [
+          { label: "Show or Hide Sidebar", shortcut: "Ctrl+B", run: run("toggleSidebar") },
+          { label: "Files", shortcut: "Ctrl+Shift+E", run: run("toggleFiles") },
+          { label: "Assistant", shortcut: "Ctrl+Shift+A", run: run("toggleAgent") },
+          "separator",
+          { label: "Show or Hide Console", shortcut: "Ctrl+J", run: run("togglePanel") },
+        ],
+      },
     ];
 
-    const askAboutSelection: Item = {
-      id: "ask-about-selection",
-      text: "Ask Assistant About Selection",
-      accelerator: "CmdOrCtrl+L",
-      action: run("askAboutSelection"),
-    };
-
-    Menu.new({
-      items: [
-        {
-          text: "File",
-          items: [
-            { id: "new", text: "New Pattern", accelerator: "CmdOrCtrl+N", action: run("newFile") },
-            { id: "open", text: "Open File...", accelerator: "CmdOrCtrl+O", action: run("openFile") },
-            {
-              id: "open-folder",
-              text: "Open Folder...",
-              accelerator: "CmdOrCtrl+Shift+O",
-              action: run("openFolder"),
-            },
-            { id: "close-tab", text: "Close Tab", accelerator: "CmdOrCtrl+W", action: run("closeTab") },
-            SEPARATOR,
-            { id: "save", text: "Save", action: run("save") },
-            { id: "save-as", text: "Save As...", accelerator: "CmdOrCtrl+Shift+S", action: run("saveAs") },
-            SEPARATOR,
-            { id: "settings", text: "Settings...", accelerator: "CmdOrCtrl+,", action: run("openSettings") },
-            SEPARATOR,
-            // The system's own Quit item exits without asking about unsaved edits
-            { id: "quit", text: "Quit", accelerator: "CmdOrCtrl+Q", action: () => closeWindow() },
-          ],
-        },
-        { text: "Edit", items: [...CLIPBOARD, SEPARATOR, askAboutSelection] },
-        {
-          text: "Playback",
-          items: [
-            ...playback,
-            SEPARATOR,
-            {
-              id: "record",
-              text: "Start / Stop Recording",
-              accelerator: "CmdOrCtrl+Shift+R",
-              action: run("toggleRecording"),
-            },
-          ],
-        },
-        {
-          text: "View",
-          items: [
-            {
-              id: "toggle-sidebar",
-              text: "Show or Hide Sidebar",
-              accelerator: "CmdOrCtrl+B",
-              action: run("toggleSidebar"),
-            },
-            { id: "toggle-files", text: "Files", accelerator: "CmdOrCtrl+Shift+E", action: run("toggleFiles") },
-            { id: "toggle-agent", text: "Assistant", accelerator: "CmdOrCtrl+Shift+A", action: run("toggleAgent") },
-            SEPARATOR,
-            { id: "toggle-panel", text: "Show or Hide Console", accelerator: "CmdOrCtrl+J", action: run("togglePanel") },
-          ],
-        },
-      ],
-    })
-      .then(async (menu) => {
-        if (menuInTopBar) setMainMenu(menu);
-        else await menu.setAsAppMenu();
-      })
-      .catch((err) => console.error("Failed to create app menu:", err));
-
-    const onContextMenu = (event: MouseEvent) => {
-      event.preventDefault();
-      const target = event.target as Element;
-      let items: Item[];
-
+    /** The right-click menu for an element. Empty if there is nothing to do there. */
+    const contextMenu = (target: Element): MenuEntry[] => {
       if (target.closest('[data-pane="editor"]')) {
-        // No accelerator here: a second one for the same keys would run the action twice
-        const ask: Item = { ...askAboutSelection, id: "ctx-ask-about-selection", accelerator: undefined };
-        items = [...CLIPBOARD, SEPARATOR, ask, SEPARATOR, ...playback];
-      } else if (target.closest('[data-pane="files"]')) {
-        const path = target.closest("[data-file-path]")?.getAttribute("data-file-path");
-        items = [
-          ...(path
-            ? [
-                {
-                  id: "ctx-open-path",
-                  text: `Open ${baseName(path)}`,
-                  action: () => actionsRef.current.openPath(path),
-                },
-                SEPARATOR,
-              ]
-            : []),
-          { id: "ctx-new", text: "New Pattern", action: run("newFile") },
-          { id: "ctx-open-folder", text: "Open Folder...", action: run("openFolder") },
-          { id: "ctx-refresh", text: "Refresh", action: run("refresh") },
-        ];
-      } else if (target.closest("textarea, input")) {
-        items = CLIPBOARD;
-      } else {
-        items = [{ item: "Copy" }];
+        return [...CLIPBOARD, "separator", ask, "separator", play, stop];
       }
-
-      Menu.new({ items })
-        .then((menu) => menu.popup())
-        .catch((err) => console.error("Failed to show context menu:", err));
+      if (target.closest('[data-pane="files"]')) {
+        const path = target.closest("[data-file-path]")?.getAttribute("data-file-path");
+        const open: MenuEntry[] = path
+          ? [{ label: `Open ${baseName(path)}`, run: () => actionsRef.current.openPath(path) }, "separator"]
+          : [];
+        return [...open, newPattern, openFolder, { label: "Refresh", run: run("refresh") }];
+      }
+      if (target.closest("textarea, input")) return CLIPBOARD;
+      return getSelection()?.isCollapsed === false ? CLIPBOARD.filter((item) => item.system === "Copy") : [];
     };
 
-    document.addEventListener("contextmenu", onContextMenu);
-    return () => document.removeEventListener("contextmenu", onContextMenu);
+    return { main, contextMenu };
   }, []);
 
-  if (!mainMenu) return undefined;
-  return (x: number, y: number) => {
-    mainMenu.popup(new LogicalPosition(x, y)).catch((err) => console.error("Failed to show the menu:", err));
-  };
+  useEffect(() => {
+    if (!systemMenuBar) return;
+    Menu.new({
+      items: menus.main.map((group) => ({ text: group.label, items: group.entries.map(toSystemItem) })),
+    })
+      .then((menu) => menu.setAsAppMenu())
+      .catch((err) => console.error("Failed to create app menu:", err));
+  }, [menus]);
+
+  return menus;
 }

@@ -16,7 +16,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use percent_encoding::percent_decode_str;
 use rosc::{encoder, OscBundle, OscMessage, OscPacket, OscTime, OscType};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 
 mod agent;
@@ -546,11 +546,14 @@ pub fn run() {
             if let Err(e) = control::start(handle.clone()) {
                 eprintln!("{e}");
             }
+            // Created here and not from the config alone, because only code can
+            // let the page read the clipboard, which Paste in its menus needs
+            let window = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .enable_clipboard_access()
+                .build()?;
             // The window starts hidden so it is never seen with the wrong frame
-            if let Some(window) = app.get_webview_window("main") {
-                titlebar::install(&window);
-                let _ = window.show();
-            }
+            titlebar::install(&window);
+            let _ = window.show();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
