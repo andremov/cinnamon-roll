@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { agentReset, agentSend, agentStop, baseName, isTauri } from "../native";
+import { DotMatrix, type DotMatrixPattern } from "./DotMatrix";
 
 interface AgentPanelProps {
   open: boolean;
@@ -18,6 +19,15 @@ interface Item {
   /** For tools: the command failed or was not allowed */
   failed?: boolean;
 }
+
+/** What the assistant is doing while a turn runs */
+type Activity = "thinking" | "writing" | "tool";
+
+const ACTIVITY: Record<Activity, { label: string; pattern: DotMatrixPattern }> = {
+  thinking: { label: "Thinking", pattern: "ripple" },
+  writing: { label: "Writing", pattern: "wave" },
+  tool: { label: "Working", pattern: "orbit" },
+};
 
 const MAX_TOOL_ERROR_LENGTH = 400;
 
@@ -56,6 +66,7 @@ export function AgentPanel(props: AgentPanelProps) {
   const [items, setItems] = useState<Item[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activity, setActivity] = useState<Activity>("thinking");
   const busyRef = useRef(false);
   const stderrRef = useRef<string[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
@@ -70,6 +81,7 @@ export function AgentPanel(props: AgentPanelProps) {
   const setWorking = useCallback((working: boolean) => {
     busyRef.current = working;
     setBusy(working);
+    if (working) setActivity("thinking");
   }, []);
 
   useEffect(() => {
@@ -85,8 +97,10 @@ export function AgentPanel(props: AgentPanelProps) {
 
       if (event.type === "stream_event") {
         const inner = event.event;
-        if (inner?.type === "content_block_start" && inner.content_block?.type === "text") {
-          add("assistant", "");
+        if (inner?.type === "content_block_start") {
+          const blockType = inner.content_block?.type;
+          setActivity(blockType === "text" ? "writing" : blockType === "tool_use" ? "tool" : "thinking");
+          if (blockType === "text") add("assistant", "");
         } else if (inner?.type === "content_block_delta" && inner.delta?.type === "text_delta") {
           const text: string = inner.delta.text;
           setItems((prev) => {
@@ -103,6 +117,8 @@ export function AgentPanel(props: AgentPanelProps) {
       } else if (event.type === "user") {
         const content = event.message?.content;
         if (!Array.isArray(content)) return;
+        // Tool results are in, so the assistant is reading them
+        setActivity("thinking");
         for (const block of content) {
           if (block.type !== "tool_result" || !block.is_error) continue;
           const detail = toolResultText(block.content).trim().slice(0, MAX_TOOL_ERROR_LENGTH);
@@ -191,6 +207,7 @@ export function AgentPanel(props: AgentPanelProps) {
       <div className="agent-messages" ref={listRef}>
         {items.length === 0 && (
           <div className="agent-empty">
+            <DotMatrix pattern="sparkle" size={7} />
             {isTauri ? (
               <>
                 <p>Ask Claude to write, change or explain a pattern. It can read the editor, play what it writes, and hear about errors.</p>
@@ -217,7 +234,12 @@ export function AgentPanel(props: AgentPanelProps) {
             </div>
           )
         )}
-        {busy && <div className="agent-item agent-note agent-working">Working</div>}
+        {busy && (
+          <div className="agent-item agent-note agent-working" role="status">
+            <DotMatrix pattern={ACTIVITY[activity].pattern} />
+            {ACTIVITY[activity].label}
+          </div>
+        )}
       </div>
 
       <form

@@ -635,9 +635,62 @@ span.panel-dim {
   color: var(--text-muted);
 }
 
-.agent-working::after {
-  content: "...";
-  animation: pulse 1.2s ease-in-out infinite;
+.agent-working {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.agent-empty .dot-matrix {
+  --dot-size: 4px;
+  --dot-gap: 4px;
+  --dot-duration: 3.2s;
+  margin-bottom: 16px;
+}
+
+/* ------------------------------------------------------------ dot matrix */
+
+.dot-matrix {
+  --dot-size: 2px;
+  --dot-gap: 2px;
+  --dot-duration: 1.4s;
+  display: inline-grid;
+  grid-template-columns: repeat(var(--dot-matrix-size), var(--dot-size));
+  gap: var(--dot-gap);
+  flex-shrink: 0;
+}
+
+.dot-matrix > span {
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.16;
+  /* A negative delay starts each dot part-way through, so nothing waits to begin */
+  animation: dot-matrix-lit var(--dot-duration) linear infinite;
+  animation-delay: calc((var(--dot-phase) - 1) * var(--dot-duration));
+}
+
+.dot-matrix-orbit {
+  --dot-duration: 1.1s;
+}
+
+@keyframes dot-matrix-lit {
+  0%,
+  55%,
+  100% {
+    opacity: 0.16;
+  }
+  15% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot-matrix > span {
+    animation: none;
+    opacity: calc(0.25 + var(--dot-phase) * 0.6);
+  }
 }
 
 .agent-input {
