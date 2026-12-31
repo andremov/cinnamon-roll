@@ -8,14 +8,23 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { APP_THEMES, editorSettingsFor, getAppTheme, setAppTheme, type AppTheme } from "../theme";
 import { getAudioDeviceName, listAudioDevices, listMidiOutputs, setAudioDevice } from "../strudel/setup";
 import { SamplesPanel } from "./SamplesPanel";
-import { SettingsGroup, SettingsList, SettingsListItem, SettingsNote, SettingsRow, SettingsText } from "./SettingsParts";
+import {
+  SettingsGroup,
+  SettingsList,
+  SettingsListItem,
+  SettingsNote,
+  SettingsRow,
+  SettingsText,
+} from "./SettingsParts";
 
 type Log = (message: string, type?: "info" | "error") => void;
 
 export interface EditorSettings {
   theme: string;
+  fontFamily: string;
   fontSize: number;
   isLineWrappingEnabled: boolean;
 }
@@ -27,7 +36,7 @@ interface SettingsDialogProps {
   log: Log;
 }
 
-const SECTIONS = ["Audio", "Samples", "MIDI and OSC", "Editor"] as const;
+const SECTIONS = ["Audio", "Samples", "MIDI and OSC", "Appearance"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const MIN_FONT_SIZE = 10;
@@ -145,55 +154,96 @@ function ConnectionSettings({ log }: { log: Log }) {
   );
 }
 
-function EditorSettingsSection({ onChange }: { onChange: (settings: Partial<EditorSettings>) => void }) {
+function AppearanceSettings({ onChange }: { onChange: (settings: Partial<EditorSettings>) => void }) {
   const [settings, setSettings] = useState<EditorSettings>(() => codemirrorSettings.get());
+  const [appTheme, setTheme] = useState(getAppTheme);
 
   const update = (change: Partial<EditorSettings>) => {
     setSettings((prev) => ({ ...prev, ...change }));
     onChange(change);
   };
 
+  // A theme brings its own editor colours and code font. The editor's theme
+  // can still be changed below afterwards.
+  const chooseTheme = (theme: AppTheme) => {
+    setAppTheme(theme);
+    setTheme(theme);
+    update(editorSettingsFor(theme));
+  };
+
   return (
-    <SettingsGroup title="Appearance">
-      <SettingsRow label="Theme">
-        <Select value={settings.theme} onValueChange={(theme) => update({ theme })}>
-          <SelectTrigger size="sm" className={selectTrigger}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper" className="max-h-72">
-            {Object.keys(themes).map((name) => (
-              <SelectItem key={name} className={selectItem} value={name}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
-      <SettingsRow label="Font size">
-        <Input
-          className="h-8 w-[72px] bg-popover px-2 text-xs md:text-xs"
-          type="number"
-          min={MIN_FONT_SIZE}
-          max={MAX_FONT_SIZE}
-          value={settings.fontSize}
-          onChange={(event) => {
-            const fontSize = Number(event.target.value);
-            if (fontSize >= MIN_FONT_SIZE && fontSize <= MAX_FONT_SIZE) update({ fontSize });
-          }}
-        />
-      </SettingsRow>
-      <SettingsRow label="Wrap long lines">
-        <Switch
-          checked={settings.isLineWrappingEnabled}
-          onCheckedChange={(isLineWrappingEnabled) => update({ isLineWrappingEnabled })}
-        />
-      </SettingsRow>
-    </SettingsGroup>
+    <>
+      <SettingsGroup title="Theme">
+        <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Theme">
+          {APP_THEMES.map((theme) => (
+            <button
+              key={theme.id}
+              role="radio"
+              aria-checked={theme.id === appTheme.id}
+              className="flex items-center gap-3 rounded-md border p-2 text-left hover:border-muted-foreground aria-checked:border-primary aria-checked:bg-highlight-surface"
+              onClick={() => chooseTheme(theme)}
+            >
+              {/* The theme in miniature: its bar, its page, a line of code and its accent */}
+              <span
+                className="flex h-11 w-16 shrink-0 flex-col overflow-hidden rounded-sm border"
+                style={{ background: theme.editor.background }}
+                aria-hidden="true"
+              >
+                <span className="flex h-3 items-center justify-center" style={{ background: theme.bar }}>
+                  <span className="h-1.5 w-3 rounded-[1px]" style={{ background: theme.accent }} />
+                </span>
+                <span className="mt-2 ml-1.5 h-[3px] w-8 rounded-full" style={{ background: theme.editor.name }} />
+                <span className="mt-1 ml-1.5 h-[3px] w-5 rounded-full" style={{ background: theme.editor.string }} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-semibold text-foreground">{theme.name}</span>
+                <span className="block text-xs text-muted-foreground">{theme.note}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </SettingsGroup>
+      <SettingsGroup title="Editor">
+        <SettingsRow label="Colours">
+          <Select value={settings.theme} onValueChange={(theme) => update({ theme })}>
+            <SelectTrigger size="sm" className={selectTrigger}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-72">
+              {Object.keys(themes).map((name) => (
+                <SelectItem key={name} className={selectItem} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        <SettingsRow label="Font size">
+          <Input
+            className="h-8 w-[72px] bg-popover px-2 text-xs md:text-xs"
+            type="number"
+            min={MIN_FONT_SIZE}
+            max={MAX_FONT_SIZE}
+            value={settings.fontSize}
+            onChange={(event) => {
+              const fontSize = Number(event.target.value);
+              if (fontSize >= MIN_FONT_SIZE && fontSize <= MAX_FONT_SIZE) update({ fontSize });
+            }}
+          />
+        </SettingsRow>
+        <SettingsRow label="Wrap long lines">
+          <Switch
+            checked={settings.isLineWrappingEnabled}
+            onCheckedChange={(isLineWrappingEnabled) => update({ isLineWrappingEnabled })}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+    </>
   );
 }
 
 // Everything that is set up once and then left alone: audio output, the
-// sample library, MIDI and OSC, and how the editor looks
+// sample library, MIDI and OSC, and how the app and its editor look
 export function SettingsDialog({ open, onClose, onEditorSettingsChange, log }: SettingsDialogProps) {
   const [section, setSection] = useState<Section>("Audio");
 
@@ -202,7 +252,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, log }: S
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="grid h-[min(520px,calc(100vh-80px))] w-[min(760px,calc(100vw-80px))] max-w-none grid-cols-[176px_minmax(0,1fr)] gap-0 overflow-hidden bg-card p-0 shadow-[0_24px_80px_rgba(0,0,0,0.6)] sm:max-w-none"
+        className="grid h-[min(520px,calc(100vh-80px))] w-[min(760px,calc(100vw-80px))] max-w-none grid-cols-[176px_minmax(0,1fr)] gap-0 overflow-hidden bg-card p-0 shadow-[0_24px_80px] shadow-shade sm:max-w-none"
       >
         <nav className="flex flex-col gap-0.5 border-r border-hairline bg-panel px-2 py-4">
           <DialogTitle className="px-2.5 pb-3 text-[15px] leading-normal font-bold">Settings</DialogTitle>
@@ -212,7 +262,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, log }: S
               className={cn(
                 "rounded-md px-2.5 py-[7px] text-left text-[13px]",
                 name === section
-                  ? "bg-primary/12 text-primary"
+                  ? "bg-highlight-surface text-highlight"
                   : "text-muted-foreground hover:bg-accent hover:text-foreground"
               )}
               aria-current={name === section}
@@ -238,7 +288,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, log }: S
             {section === "Audio" && <AudioSettings log={log} />}
             {section === "Samples" && <SamplesPanel log={log} />}
             {section === "MIDI and OSC" && <ConnectionSettings log={log} />}
-            {section === "Editor" && <EditorSettingsSection onChange={onEditorSettingsChange} />}
+            {section === "Appearance" && <AppearanceSettings onChange={onEditorSettingsChange} />}
           </div>
         </div>
       </DialogContent>

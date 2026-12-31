@@ -51,7 +51,7 @@ export function FileTree(props: FileTreeProps) {
       return (
         <button
           key={entry.path}
-          className={cn(ROW, entry.path === props.currentPath ? "bg-primary/12 text-primary" : ROW_IDLE)}
+          className={cn(ROW, entry.path === props.currentPath ? "bg-highlight-surface text-highlight" : ROW_IDLE)}
           style={indent}
           data-file-path={entry.path}
           title={entry.path}

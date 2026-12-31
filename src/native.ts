@@ -70,6 +70,9 @@ export interface WindowControls {
   maximized: boolean;
 }
 export const windowControls = () => invoke<WindowControls>("window_controls");
+/** Sets the colour (0xRRGGBB) behind the system's window buttons on Windows, and whether their glyphs are light */
+export const setTitleBarTheme = (color: number, dark: boolean) =>
+  invoke<void>("set_title_bar_theme", { color, dark });
 
 // Command-line tool and assistant
 export const controlReply = (id: number, result: unknown) => invoke<void>("control_reply", { id, result });

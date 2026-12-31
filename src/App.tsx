@@ -297,7 +297,7 @@ export default function App() {
         onOpenMenu={openMenu}
       />
       <div
-        className="flex min-h-0"
+        className="flex min-h-0 afterhours:px-1.5"
         style={
           {
             "--sidebar-width": `${sidebarSize.size}px`,
@@ -305,7 +305,7 @@ export default function App() {
           } as CSSProperties
         }
       >
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main className="flex min-w-0 flex-1 flex-col afterhours:overflow-hidden afterhours:rounded-lg afterhours:border afterhours:border-hairline afterhours:bg-panel">
           <TabBar
             documents={workspace.documents}
             activeId={workspace.activeDocument.id}

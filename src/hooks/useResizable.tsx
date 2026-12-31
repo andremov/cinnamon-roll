@@ -72,7 +72,9 @@ export function useResizable(options: ResizableOptions) {
       className={cn(
         "relative z-2 shrink-0 bg-hairline transition-colors after:absolute after:content-['']",
         "hover:bg-primary focus-visible:bg-primary focus-visible:outline-none data-dragging:bg-primary",
-        axis === "x" ? "w-px cursor-col-resize after:inset-y-0 after:-inset-x-1" : "h-px cursor-row-resize after:inset-x-0 after:-inset-y-1"
+        // Between Afterhours' floating panels the handle is the gap itself
+        axis === "x"
+          ? "w-px cursor-col-resize after:inset-y-0 after:-inset-x-1 afterhours:w-1.5 afterhours:rounded-full afterhours:bg-transparent" : "h-px cursor-row-resize after:inset-x-0 after:-inset-y-1"
       )}
       role="separator"
       aria-orientation={axis === "x" ? "vertical" : "horizontal"}

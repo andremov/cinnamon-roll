@@ -73,7 +73,7 @@ type Activity = "thinking" | "writing" | "tool";
 const ITEM = "shrink-0 text-[13px] leading-[1.55] wrap-anywhere whitespace-pre-wrap";
 const ITEM_KIND: Record<Item["kind"], string> = {
   user: "max-w-[90%] self-end rounded-md border bg-popover px-[11px] py-[7px]",
-  assistant: "",
+  assistant: "font-prose text-prose",
   tool: "max-h-[7.5em] overflow-hidden border-l-2 pl-2.5 font-mono text-[11.5px] text-muted-foreground",
   error: "rounded-md bg-destructive/20 px-[11px] py-[7px] text-destructive",
   note: "text-xs text-faint",
@@ -455,7 +455,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
       {list.map((reference, index) => (
         <span
           key={index}
-          className="inline-flex max-w-full items-center gap-0.5 overflow-hidden rounded-sm bg-primary/12 px-1.5 py-px font-mono text-[11px] leading-[1.6] whitespace-nowrap text-primary"
+          className="inline-flex max-w-full items-center gap-0.5 overflow-hidden rounded-sm bg-highlight-surface px-1.5 py-px font-mono text-[11px] leading-[1.6] whitespace-nowrap text-highlight"
           title={reference.text}
         >
           {referenceLabel(reference)}
@@ -485,7 +485,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={cn(listOpen && "text-primary hover:text-primary")}
+                  className={cn(listOpen && "text-highlight hover:text-highlight")}
                   aria-label="Chats in this folder"
                   aria-pressed={listOpen}
                   onClick={() => setListOpen((open) => !open)}
@@ -517,7 +517,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
                 className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-[7px] text-left"
                 onClick={() => openChat(chat.id)}
               >
-                <span className={cn("truncate text-[13px]", chat.id === chatId && "text-primary")}>{chat.title}</span>
+                <span className={cn("truncate text-[13px]", chat.id === chatId && "font-semibold text-highlight")}>{chat.title}</span>
                 <span className="text-[11px] text-faint">{timeAgo(chat.updated)}</span>
               </button>
               <Hint label="Delete chat">

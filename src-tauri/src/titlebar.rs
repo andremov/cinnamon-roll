@@ -30,6 +30,17 @@ pub fn window_controls(window: WebviewWindow) -> WindowControls {
     WindowControls::default()
 }
 
+/// Matches the strip behind the system's buttons to the app's theme.
+/// `color` is the top bar's colour as 0xRRGGBB; `dark` asks for light glyphs.
+#[tauri::command]
+pub fn set_title_bar_theme(window: WebviewWindow, color: u32, dark: bool) {
+    #[cfg(windows)]
+    if let Ok(hwnd) = window.hwnd() {
+        imp::set_theme(hwnd, color, dark);
+    }
+    let _ = (window, color, dark);
+}
+
 pub fn install(window: &WebviewWindow) {
     #[cfg(windows)]
     if let Ok(hwnd) = window.hwnd() {
@@ -66,15 +77,24 @@ mod imp {
     use super::WindowControls;
 
     const SUBCLASS_ID: usize = 0x5354_5244;
-    /// `--color-panel` in src/styles/app.css, as 0x00BBGGRR
-    const BAR_COLOR: COLORREF = COLORREF(0x0018_1111);
+    /// The top bar of the default theme (`--color-panel` in src/styles/app.css),
+    /// as 0xRRGGBB. The page sets its own theme's colour once it has loaded.
+    const DEFAULT_BAR_COLOR: u32 = 0x00D8_D8D2;
+
+    /// Glyphs light or dark, on the bar's own colour (the colour needs Windows 11)
+    pub fn set_theme(hwnd: HWND, color: u32, dark: bool) {
+        let dark = BOOL(dark as i32);
+        // The system wants 0x00BBGGRR
+        let color = COLORREF(((color & 0xFF) << 16) | (color & 0xFF00) | ((color >> 16) & 0xFF));
+        unsafe {
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark as *const _ as *const c_void, 4);
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &color as *const _ as *const c_void, 4);
+        }
+    }
 
     pub fn install(hwnd: HWND) {
         unsafe {
-            // Light button glyphs on the bar's own colour (the colour needs Windows 11)
-            let dark = BOOL(1);
-            let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark as *const _ as *const c_void, 4);
-            let _ = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &BAR_COLOR as *const _ as *const c_void, 4);
+            set_theme(hwnd, DEFAULT_BAR_COLOR, false);
 
             let _ = SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, 0);
             extend_frame(hwnd);

@@ -48,7 +48,7 @@ function TempoField({ bpm, onChange }: { bpm: number; onChange: (bpm: number) =>
       <label className="flex items-baseline gap-[5px] text-[11px] text-faint">
         <input
           id="tempo"
-          className="w-[46px] [appearance:textfield] rounded-sm border border-transparent bg-transparent py-[3px] text-right font-mono text-[13px] text-foreground hover:border-border focus:border-primary/30 focus:bg-background focus:px-[5px] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
+          className="w-[46px] [appearance:textfield] rounded-sm border border-transparent bg-transparent py-[3px] text-right font-mono text-[13px] text-foreground hover:border-border focus:border-primary/50 focus:bg-background focus:px-[5px] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
           type="number"
           min={MIN_BPM}
           max={MAX_BPM}
@@ -77,11 +77,13 @@ export function TopBar(props: TopBarProps) {
   return (
     // Where the bar is the title bar, the window is dragged by it and the
     // system draws the window's buttons over one end of it. The colour behind
-    // those buttons on Windows is BAR_COLOR in src-tauri/src/titlebar.rs.
+    // those buttons on Windows is set by setTitleBarTheme (see src/theme.ts).
     // WebView2 drags by the app-region style; macOS needs Tauri's attribute.
     <header
       className={cn(
         "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-b border-hairline bg-panel px-2.5",
+        // Afterhours has no bar: its buttons sit on the window itself
+        "afterhours:border-transparent afterhours:bg-transparent",
         "titlebar:relative titlebar:[app-region:drag] titlebar:select-none titlebar:[&_:is(button,input)]:[app-region:no-drag]",
         "titlebar-mac:pl-20 titlebar-windows:pr-[calc(var(--window-controls-width,0px)+6px)]"
       )}
@@ -121,7 +123,7 @@ export function TopBar(props: TopBarProps) {
           <Hint label="Stop" shortcut="Ctrl+.">
             <Button
               variant="default"
-              className="h-[30px] w-11 rounded-md border border-primary bg-primary/12 text-primary"
+              className="h-[30px] w-11 rounded-md border border-primary bg-highlight-surface text-highlight hover:brightness-100 faceplate:shadow-[0_1.5px_0_var(--color-keycap-edge)] afterhours:rounded-full"
               aria-label="Stop"
               onClick={props.onStop}
             >
@@ -132,7 +134,7 @@ export function TopBar(props: TopBarProps) {
           <Hint label="Play" shortcut="Ctrl+Enter">
             <Button
               variant="default"
-              className="h-[30px] w-11 rounded-md border border-primary"
+              className="h-[30px] w-11 rounded-md border border-primary faceplate:border-foreground/40 faceplate:shadow-[0_1.5px_0_var(--color-keycap-edge)] afterhours:rounded-full"
               aria-label="Play"
               onClick={props.onPlay}
             >
@@ -149,7 +151,8 @@ export function TopBar(props: TopBarProps) {
             size="icon-lg"
             className={cn(
               "hover:text-destructive",
-              props.recording && "animate-pulse bg-destructive/20 text-destructive hover:bg-destructive/20"
+              props.recording &&
+                "animate-pulse bg-destructive/20 text-destructive hover:bg-destructive/20 faceplate:bg-destructive/20 faceplate:text-destructive"
             )}
             aria-label={props.recording ? "Stop recording and save" : "Record to a WAV file"}
             aria-pressed={props.recording}
@@ -173,7 +176,11 @@ export function TopBar(props: TopBarProps) {
           <Button
             variant="ghost"
             size="icon-lg"
-            className={cn(props.sidebarOpen && "text-primary hover:text-primary")}
+            className={cn(
+              props.sidebarOpen && "text-highlight hover:text-highlight",
+              // A key that is held down
+              "faceplate:aria-expanded:bg-accent faceplate:aria-expanded:shadow-[inset_0_1.5px_0_var(--color-keycap-edge)]"
+            )}
             aria-label={props.sidebarOpen ? "Hide sidebar" : "Show sidebar"}
             aria-expanded={props.sidebarOpen}
             onClick={props.onToggleSidebar}

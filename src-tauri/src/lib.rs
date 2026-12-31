@@ -568,6 +568,7 @@ pub fn run() {
             write_recording,
             send_osc,
             titlebar::window_controls,
+            titlebar::set_title_bar_theme,
             control::control_reply,
             agent::agent_send,
             agent::agent_stop,

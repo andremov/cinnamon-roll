@@ -11,15 +11,18 @@ const buttonVariants = cva(
       variant: {
         // The one filled button: play
         default: "bg-primary text-primary-foreground hover:brightness-110",
-        outline: "border bg-popover font-normal hover:border-primary/30 hover:text-primary",
+        outline:
+          "border bg-popover font-normal hover:border-primary/30 hover:text-highlight faceplate:shadow-[0_1.5px_0_var(--color-keycap-edge)] faceplate:hover:border-foreground afterhours:rounded-full",
         ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",
-        link: "font-normal text-muted-foreground hover:text-primary disabled:invisible",
+        link: "font-normal text-muted-foreground hover:text-highlight disabled:invisible",
       },
       size: {
         default: "h-7 px-3",
         xs: "h-5 px-1",
         icon: "size-6",
-        "icon-lg": "size-[30px] rounded-md",
+        // The top bar's buttons, which Faceplate draws as raised keys
+        "icon-lg":
+          "size-[30px] rounded-md faceplate:size-7 faceplate:border faceplate:bg-popover faceplate:hover:bg-accent faceplate:text-foreground faceplate:shadow-[0_1.5px_0_var(--color-keycap-edge)] afterhours:rounded-full",
       },
     },
     defaultVariants: {

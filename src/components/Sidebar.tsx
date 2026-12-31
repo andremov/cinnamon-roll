@@ -24,16 +24,24 @@ export function Sidebar({ open, tab, onTabChange, children }: SidebarProps) {
   const [actions, setActions] = useState<HTMLElement | null>(null);
 
   return (
-    <aside className="flex min-h-0 w-(--sidebar-width) max-w-[60vw] shrink-0 flex-col bg-panel" hidden={!open}>
-      <PaneHeader className="border-b border-hairline pl-1.5">
-        <div className="flex flex-1 gap-0.5 self-stretch" role="tablist" aria-label="Sidebar">
+    <aside
+      className="flex min-h-0 w-(--sidebar-width) max-w-[60vw] shrink-0 flex-col bg-panel afterhours:overflow-hidden afterhours:rounded-lg afterhours:border afterhours:border-hairline"
+      hidden={!open}
+    >
+      <PaneHeader className="border-b border-hairline pl-1.5 afterhours:border-transparent">
+        <div
+          className="flex flex-1 gap-0.5 self-stretch afterhours:items-center afterhours:gap-1"
+          role="tablist"
+          aria-label="Sidebar"
+        >
           {SIDEBAR_TABS.map((name) => (
             <button
               key={name}
               className={cn(
                 // The line under the active tab sits on the header's own border
                 "-mb-px border-b-2 px-2 text-xs font-semibold hover:text-foreground",
-                name === tab ? "border-primary text-foreground" : "border-transparent text-faint"
+                "afterhours:mb-0 afterhours:h-6 afterhours:rounded-full afterhours:border-b-0 afterhours:px-3",
+                name === tab ? "border-primary text-foreground afterhours:bg-card" : "border-transparent text-faint"
               )}
               role="tab"
               aria-selected={name === tab}

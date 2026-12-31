@@ -23,9 +23,9 @@ export function TabBar({ documents, activeId, onActivate, onClose, onNew }: TabB
   }, [activeId, documents.length]);
 
   return (
-    <div className="flex h-[34px] shrink-0 items-center gap-1 bg-panel pr-1.5">
+    <div className="flex h-[34px] shrink-0 items-center gap-1 bg-panel pr-1.5 afterhours:pl-1.5">
       <div
-        className="flex min-w-0 self-stretch overflow-x-auto [scrollbar-width:none]"
+        className="flex min-w-0 self-stretch overflow-x-auto [scrollbar-width:none] afterhours:items-center afterhours:gap-1"
         role="tablist"
         aria-label="Open patterns"
         ref={listRef}
@@ -39,9 +39,16 @@ export function TabBar({ documents, activeId, onActivate, onClose, onNew }: TabB
               data-active={active || undefined}
               className={cn(
                 "group flex max-w-[220px] shrink-0 items-center border-r border-hairline pr-1.5",
+                // Afterhours draws tabs as separate pills
+                "afterhours:h-6 afterhours:rounded-full afterhours:border-r-0",
                 // The open tab takes the editor's colour, so it reads as part of it
                 active
-                  ? "bg-[color:var(--background,var(--color-background))] text-foreground shadow-[inset_0_2px_0_var(--color-primary)]"
+                  ? cn(
+                      "bg-[color:var(--background,var(--color-background))] text-foreground shadow-[inset_0_2px_0_var(--color-primary)]",
+                      "faceplate:bg-foreground faceplate:text-background faceplate:shadow-none",
+                      "tape:shadow-[inset_0_-2px_0_var(--color-primary)]",
+                      "afterhours:bg-card afterhours:shadow-none"
+                    )
                   : "text-faint hover:text-foreground"
               )}
               onMouseDown={(event) => {
@@ -65,13 +72,19 @@ export function TabBar({ documents, activeId, onActivate, onClose, onNew }: TabB
                 {/* The X shows on the open tab and under the pointer. A tab with
                     unsaved changes shows a dot in the same place until then. */}
                 <button
-                  className="group/close grid size-[18px] shrink-0 place-items-center rounded-sm text-muted-foreground *:[grid-area:1/1] hover:bg-accent hover:text-foreground"
+                  className={cn(
+                    "group/close grid size-[18px] shrink-0 place-items-center rounded-sm text-muted-foreground *:[grid-area:1/1] hover:bg-accent hover:text-foreground",
+                    // On Faceplate's black tab
+                    active &&
+                      "faceplate:text-border faceplate:hover:bg-muted-foreground faceplate:hover:text-background"
+                  )}
                   aria-label={`Close ${document.name}`}
                   onClick={() => onClose(document.id)}
                 >
                   <span
                     className={cn(
                       "size-[7px] rounded-full bg-warning",
+                      active && "faceplate:bg-primary",
                       dirty ? "group-hover:invisible group-focus-visible/close:invisible" : "invisible"
                     )}
                   />

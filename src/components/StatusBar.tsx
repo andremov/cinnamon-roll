@@ -15,7 +15,7 @@ interface StatusBarProps {
 export function StatusBar({ latest, consoleOpen, folder, onToggleConsole }: StatusBarProps) {
   const Chevron = consoleOpen ? ChevronDown : ChevronUp;
   return (
-    <footer className="flex items-center justify-between gap-4 border-t border-hairline bg-panel pr-2.5 pl-1 text-[11.5px] text-faint">
+    <footer className="flex items-center justify-between gap-4 border-t border-hairline bg-panel pr-2.5 pl-1 text-[11.5px] text-faint afterhours:border-transparent afterhours:bg-transparent">
       <Hint label="Show or hide the console" shortcut="Ctrl+J" side="top">
         <button
           className="flex h-full min-w-0 items-center gap-1.5 px-2 text-muted-foreground hover:bg-accent hover:text-foreground"

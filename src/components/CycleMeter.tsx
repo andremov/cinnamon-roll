@@ -47,14 +47,14 @@ export function CycleMeter({ playing, getPosition }: CycleMeterProps) {
             <span
               key={index}
               data-step
-              className="size-[9px] rounded-[2px] bg-border data-on:bg-primary data-on:shadow-[0_0_8px] data-on:shadow-primary/30"
+              className="size-[9px] rounded-lamp bg-lamp-off data-on:bg-lamp data-on:shadow-[0_0_8px] data-on:shadow-lamp-glow"
             />
           ))}
         </span>
         <span>cycle</span>
         <output
           ref={countRef}
-          className="min-w-[3ch] font-mono text-[13px] text-muted-foreground group-data-playing:text-primary"
+          className="min-w-[3ch] font-mono text-[13px] text-muted-foreground group-data-playing:text-highlight"
         >
           0
         </output>
