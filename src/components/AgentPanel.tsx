@@ -23,7 +23,7 @@ import {
   type AgentThread,
 } from "../native";
 import { DotMatrix, type DotMatrixPattern } from "./DotMatrix";
-import { History, Plus, TextSelect, X } from "lucide-react";
+import { ArrowUp, History, Plus, Square, TextSelect, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
@@ -203,6 +203,8 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
   const busyRef = useRef(false);
   const stderrRef = useRef<string[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
+  /** Whether the end of the chat is in view */
+  const atEndRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -363,6 +365,16 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     if (list) list.scrollTop = list.scrollHeight;
   }, [items, busy, listOpen]);
 
+  // The input grows as it is typed in, which must not cover the end of the chat
+  useEffect(() => {
+    const list = listRef.current!;
+    const observer = new ResizeObserver(() => {
+      if (atEndRef.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     if (props.open) inputRef.current?.focus();
   }, [props.open]);
@@ -458,11 +470,11 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
           className="inline-flex max-w-full items-center gap-0.5 overflow-hidden rounded-sm bg-highlight-surface px-1.5 py-px font-mono text-[11px] leading-[1.6] whitespace-nowrap text-highlight"
           title={reference.text}
         >
-          {referenceLabel(reference)}
+          <span className="truncate">{referenceLabel(reference)}</span>
           {onRemove && (
             <button
               type="button"
-              className="-mr-[3px] grid size-3.5 place-items-center rounded-sm hover:bg-primary/30"
+              className="-mr-[3px] grid size-3.5 shrink-0 place-items-center rounded-sm hover:bg-primary/30"
               aria-label={`Remove ${referenceLabel(reference)}`}
               onClick={() => onRemove(index)}
             >
@@ -541,6 +553,9 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
         className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3.5 select-text"
         ref={listRef}
         hidden={listOpen}
+        onScroll={({ currentTarget: list }) => {
+          atEndRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 8;
+        }}
       >
         {items.length === 0 && (
           <div className="my-auto space-y-2.5 text-[13px] leading-[1.55] text-muted-foreground">
@@ -579,51 +594,84 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
       </div>
 
       <form
-        className="flex shrink-0 flex-col gap-2 border-t border-hairline p-2.5"
+        className="shrink-0 p-2.5 pt-1"
         onSubmit={(event) => {
           event.preventDefault();
           send();
         }}
       >
-        {references.length > 0 &&
-          referenceChips(references, (index) => setReferences((prev) => prev.filter((_, i) => i !== index)))}
-        <div className="flex items-end gap-2">
+        {/* One box holds the attached code, the message and the buttons */}
+        <div
+          className={cn(
+            "flex cursor-text flex-col rounded-lg border bg-background transition-colors focus-within:border-primary/60",
+            !isTauri && "pointer-events-none opacity-50"
+          )}
+          onMouseDown={(event) => {
+            // The gaps around the text and the buttons belong to the text
+            if ((event.target as Element).closest("textarea, button")) return;
+            event.preventDefault();
+            inputRef.current?.focus();
+          }}
+        >
+          {references.length > 0 &&
+            referenceChips(
+              references,
+              (index) => {
+                setReferences((prev) => prev.filter((_, i) => i !== index));
+                inputRef.current?.focus();
+              },
+              "max-h-24 overflow-y-auto px-2.5 pt-2.5"
+            )}
           <Textarea
             ref={inputRef}
-            className="field-sizing-fixed min-h-0 flex-1 resize-none bg-background px-2.5 py-2 text-[13px] leading-[1.45] shadow-none focus-visible:border-primary/30 focus-visible:ring-0 md:text-[13px] dark:bg-background"
+            className="max-h-[35vh] min-h-[58px] resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] leading-[1.45] shadow-none placeholder:text-faint focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
             value={draft}
-            rows={3}
+            aria-label="Message to the assistant"
             placeholder="Ask for a pattern or a change"
             disabled={!isTauri}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
+              // Enter also confirms a word being composed, as in Japanese, which is not sending
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 send();
               }
             }}
           />
-          <div className="flex flex-col items-end gap-1.5">
-            <Hint label="Point at the code selected in the editor" shortcut="Ctrl+L">
+          <div className="flex items-center justify-between gap-2 p-1.5">
+            <Hint label="Point at the code selected in the editor" shortcut="Ctrl+L" side="top">
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                aria-label="Point at the code selected in the editor"
+                className="px-1.5 font-normal"
                 disabled={!isTauri}
                 onClick={addSelection}
               >
-                <TextSelect />
+                <TextSelect className="size-3.5" />
+                Add selection
               </Button>
             </Hint>
+            {/* The keys keep these two apart. Sharing one element, a click on Stop
+                would turn it into Send partway through and submit the draft. */}
             {busy ? (
-              <Button type="button" onClick={stop}>
-                Stop
-              </Button>
+              <Hint key="stop" label="Stop the assistant" side="top">
+                <Button type="button" className="w-7 px-0" aria-label="Stop the assistant" onClick={stop}>
+                  <Square className="size-3 fill-current" />
+                </Button>
+              </Hint>
             ) : (
-              <Button type="submit" disabled={!isTauri || !draft.trim()}>
-                Send
-              </Button>
+              <Hint key="send" label="Send. Shift+Enter starts a new line" shortcut="Enter" side="top">
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  // Tinted and not filled: play is the one filled button
+                  className="w-7 bg-highlight-surface px-0 text-highlight hover:bg-primary hover:text-primary-foreground disabled:bg-transparent afterhours:rounded-full"
+                  aria-label="Send"
+                  disabled={!isTauri || !draft.trim()}
+                >
+                  <ArrowUp />
+                </Button>
+              </Hint>
             )}
           </div>
         </div>
