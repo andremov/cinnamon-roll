@@ -4,9 +4,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const RELEASES_REPO = "andremov/app-releases";
-/** This app's folder in the releases repo, and the start of its tags there */
-const APP = "strudel-desktop";
+const REPO = "andremov/strudel-desktop-app";
 const BUNDLE = "src-tauri/target/release/bundle/nsis";
 const OUT = "release";
 
@@ -29,7 +27,7 @@ writeFileSync(
       platforms: {
         "windows-x86_64": {
           signature,
-          url: `https://github.com/${RELEASES_REPO}/releases/download/${APP}-v${version}/${name}`,
+          url: `https://github.com/${REPO}/releases/download/v${version}/${name}`,
         },
       },
     },

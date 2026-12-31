@@ -1,6 +1,5 @@
 # Pushing a version tag builds the Windows installer and leaves it as a draft
-# release in app-releases, the public repo all the apps share. Publishing the
-# draft makes that repo point installed copies at it.
+# release. Installed copies see it once it is published.
 name: Release
 
 on:
@@ -8,10 +7,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
-
-env:
-  RELEASES_REPO: andremov/app-releases
+  contents: write
 
 jobs:
   windows:
@@ -53,10 +49,10 @@ jobs:
 
       - name: Create the draft release
         run: |
-          gh release create "strudel-desktop-$GITHUB_REF_NAME" release/* \
-            --repo "$RELEASES_REPO" \
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --verify-tag \
             --title "Strudel Desktop $GITHUB_REF_NAME" \
             --notes "Windows installer for Strudel Desktop $GITHUB_REF_NAME." \
             --draft
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
