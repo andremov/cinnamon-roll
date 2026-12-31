@@ -8,6 +8,7 @@ import { MenuBar } from "./Menus";
 import type { MenuGroup } from "../hooks/useMenus";
 import { ownTitleBar, resizeWindowFromTop } from "../hooks/useTitleBar";
 import { isMac } from "../native";
+import appIcon from "../../src-tauri/icons/128x128.png";
 
 interface TopBarProps {
   playing: boolean;
@@ -99,6 +100,7 @@ export function TopBar(props: TopBarProps) {
         />
       )}
       <div className="flex min-w-0 items-center gap-1.5">
+        <img src={appIcon} alt="" draggable={false} className="pointer-events-none size-5 shrink-0" />
         {props.menus && <MenuBar menus={props.menus} />}
       </div>
 
