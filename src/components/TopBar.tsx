@@ -84,7 +84,7 @@ export function TopBar(props: TopBarProps) {
     // WebView2 drags by the app-region style; macOS needs Tauri's attribute.
     <header
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-b border-hairline bg-panel px-2.5",
+        "grid grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-b border-hairline bg-panel px-2.5",
         // Afterhours has no bar: its buttons sit on the window itself
         "afterhours:border-transparent afterhours:bg-transparent",
         "titlebar:relative titlebar:[app-region:drag] menu-open:[app-region:no-drag] titlebar:select-none titlebar:[&_:is(button,input)]:[app-region:no-drag]",
