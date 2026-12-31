@@ -19,6 +19,7 @@ export interface MenuActions {
   toggleFiles: () => void;
   toggleAgent: () => void;
   closeTab: () => void;
+  askAboutSelection: () => void;
   openSettings: () => void;
 }
 
@@ -55,6 +56,13 @@ export function useMenus(actions: MenuActions) {
       { id: "stop", text: "Stop", action: run("stop") },
     ];
 
+    const askAboutSelection: Item = {
+      id: "ask-about-selection",
+      text: "Ask Assistant About Selection",
+      accelerator: "CmdOrCtrl+L",
+      action: run("askAboutSelection"),
+    };
+
     Menu.new({
       items: [
         {
@@ -78,7 +86,7 @@ export function useMenus(actions: MenuActions) {
             { item: "Quit" },
           ],
         },
-        { text: "Edit", items: CLIPBOARD },
+        { text: "Edit", items: [...CLIPBOARD, SEPARATOR, askAboutSelection] },
         {
           text: "Playback",
           items: [
@@ -121,7 +129,9 @@ export function useMenus(actions: MenuActions) {
       let items: Item[];
 
       if (target.closest(".editor")) {
-        items = [...CLIPBOARD, SEPARATOR, ...playback];
+        // No accelerator here: a second one for the same keys would run the action twice
+        const ask: Item = { ...askAboutSelection, id: "ctx-ask-about-selection", accelerator: undefined };
+        items = [...CLIPBOARD, SEPARATOR, ask, SEPARATOR, ...playback];
       } else if (target.closest(".files")) {
         const path = target.closest("[data-file-path]")?.getAttribute("data-file-path");
         items = [

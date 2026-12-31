@@ -15,7 +15,9 @@ export type IconName =
   | "chevron-right"
   | "chevron-down"
   | "chevron-up"
-  | "pattern";
+  | "pattern"
+  | "history"
+  | "selection";
 
 const SHAPES: Record<IconName, ReactNode> = {
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
@@ -48,6 +50,13 @@ const SHAPES: Record<IconName, ReactNode> = {
   "chevron-right": <path d="M6 3.5L10.5 8 6 12.5" />,
   "chevron-down": <path d="M3.5 6L8 10.5 12.5 6" />,
   "chevron-up": <path d="M3.5 10L8 5.5 12.5 10" />,
+  history: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 5v3.2l2 1.3" />
+    </>
+  ),
+  selection: <path d="M5.5 3H3v10h2.5M10.5 3H13v10h-2.5M6.5 6.5h3M6.5 9.5h3" />,
   pattern: (
     <>
       <path d="M6 11.5V3.5l6-1v8" />

@@ -73,9 +73,22 @@ export const windowControls = () => invoke<WindowControls>("window_controls");
 
 // Command-line tool and assistant
 export const controlReply = (id: number, result: unknown) => invoke<void>("control_reply", { id, result });
-export const agentSend = (text: string) => invoke<void>("agent_send", { text });
+
+/** A saved chat with the assistant */
+export interface AgentThread {
+  id: string;
+  title: string;
+  /** When it was last saved, in milliseconds since 1970 */
+  updated: number;
+}
+export const agentSend = (thread: string, text: string) => invoke<void>("agent_send", { thread, text });
 export const agentStop = () => invoke<void>("agent_stop");
-export const agentReset = () => invoke<void>("agent_reset");
+/** The saved chats of the open folder, most recent first */
+export const agentThreads = () => invoke<AgentThread[]>("agent_threads");
+export const agentThreadLoad = (id: string) => invoke<unknown>("agent_thread_load", { id });
+export const agentThreadSave = (id: string, title: string, items: unknown) =>
+  invoke<void>("agent_thread_save", { id, title, items });
+export const agentThreadDelete = (id: string) => invoke<void>("agent_thread_delete", { id });
 
 /** URL the webview can load a local file from */
 export const fileUrl = (path: string) => convertFileSrc(path);

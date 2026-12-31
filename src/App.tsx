@@ -7,7 +7,7 @@ import { TopBar } from "./components/TopBar";
 import { StatusBar } from "./components/StatusBar";
 import { Console, type LogEntry } from "./components/Console";
 import { SettingsDialog } from "./components/SettingsDialog";
-import { AgentPanel } from "./components/AgentPanel";
+import { AgentPanel, type AgentPanelHandle, type CodeReference } from "./components/AgentPanel";
 import { isDirty, useWorkspace } from "./hooks/useWorkspace";
 import { useControl } from "./hooks/useControl";
 import { menuInTopBar, useMenus } from "./hooks/useMenus";
@@ -51,6 +51,7 @@ let nextLogId = 0;
 
 export default function App() {
   const editorRef = useRef<EditorHandle>(null);
+  const agentRef = useRef<AgentPanelHandle>(null);
   const recordingRef = useRef<Recording | null>(null);
   const [sidebarOpen, toggleSidebar] = usePaneOpen("sidebar", true);
   const [consoleOpen, toggleConsole] = usePaneOpen("console", true);
@@ -116,6 +117,17 @@ export default function App() {
   };
   const toggleFiles = () => toggleSidebarTab("files");
   const toggleAgent = () => toggleSidebarTab("assistant");
+
+  /** The code selected in the editor, named after the tab it is in */
+  const getSelection = (): CodeReference | null => {
+    const selection = editorRef.current?.getSelection();
+    return selection ? { file: workspace.activeDocument.name, ...selection } : null;
+  };
+  /** Shows the assistant with the editor's selection attached to the next message */
+  const askAboutSelection = () => {
+    if (!sidebarOpen || sidebarTab !== "assistant") toggleAgent();
+    agentRef.current?.addSelection();
+  };
 
   // Tempo comes from the scheduler, since code can change it
   useEffect(() => {
@@ -229,6 +241,7 @@ export default function App() {
     toggleFiles,
     toggleAgent,
     closeTab: workspace.closeActive,
+    askAboutSelection,
     openSettings,
   });
 
@@ -252,6 +265,7 @@ export default function App() {
           j: toggleConsole,
           "shift+e": toggleFiles,
           "shift+a": toggleAgent,
+          l: askAboutSelection,
         }),
   };
   useEffect(() => {
@@ -332,6 +346,8 @@ export default function App() {
                 onOpenPath={workspace.openPath}
               />
               <AgentPanel
+                ref={agentRef}
+                getSelection={getSelection}
                 open={sidebarOpen && sidebarTab === "assistant"}
                 actions={actions}
                 folder={workspace.root}
