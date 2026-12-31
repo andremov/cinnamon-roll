@@ -4,15 +4,20 @@
 //! machine, the same way the Claude Agent SDK does, so no API key is needed.
 //! Messages go in and events come out as lines of JSON on stdin and stdout;
 //! each output line is forwarded to the webview unchanged.
+//!
+//! There can be many chats, each with a Claude Code session of its own; see
+//! `threads.rs` for how they are kept.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
+use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::threads::{Store, ThreadSummary};
 use crate::{control, AppState};
 
 /// Claude Code offers a different shell tool per platform (PowerShell on
@@ -47,17 +52,29 @@ The editor is what the person sees and hears. To change what is in it, write the
 
 Keep replies short. They are reading in a narrow side panel while making music."#;
 
+/// How Claude Code reports that the session it was asked to resume is gone
+const SESSION_LOST: &str = "resume_target_not_found";
+
+/// A line of Claude Code's output, and the chat it belongs to
+#[derive(Serialize, Clone)]
+struct AgentLine<'a> {
+    thread: &'a str,
+    line: &'a str,
+}
+
 struct Running {
     child: Child,
     stdin: ChildStdin,
     cwd: PathBuf,
+    /// The chat this process is holding
+    thread: String,
 }
 
+/// One Claude Code process at a time, holding the chat last sent to. Other
+/// chats wait on disk and are resumed when a message is sent to them.
 #[derive(Default)]
 pub struct Agent {
     running: Mutex<Option<Running>>,
-    /// Session to resume if the process has to be restarted
-    session: Arc<Mutex<Option<String>>>,
 }
 
 impl Agent {
@@ -94,7 +111,7 @@ fn working_dir(app: &AppHandle, state: &AppState) -> Result<PathBuf, String> {
     scratch_dir(app)
 }
 
-fn spawn(app: &AppHandle, cwd: PathBuf, session: &Arc<Mutex<Option<String>>>) -> Result<Running, String> {
+fn spawn(app: &AppHandle, cwd: PathBuf, thread: String, store: Store) -> Result<Running, String> {
     let scratch = scratch_dir(app)?;
     let prompt = format!("{SYSTEM_PROMPT}\n\nDraft file: {}", scratch.join("draft.strudel").display());
     let mut command = Command::new(claude_program());
@@ -115,8 +132,9 @@ fn spawn(app: &AppHandle, cwd: PathBuf, session: &Arc<Mutex<Option<String>>>) ->
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if let Some(id) = session.lock().unwrap().clone() {
-        command.args(["--resume", &id]);
+    let mut session = store.session(&thread);
+    if let Some(id) = &session {
+        command.args(["--resume", id]);
     }
 
     // Put the `strudel` tool, which sits next to this program, on the agent's PATH
@@ -144,17 +162,25 @@ fn spawn(app: &AppHandle, cwd: PathBuf, session: &Arc<Mutex<Option<String>>>) ->
     let stderr = child.stderr.take().ok_or("Claude Code has no stderr")?;
 
     let events = app.clone();
-    let session = session.clone();
+    let reader_thread = thread.clone();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             if let Ok(event) = serde_json::from_str::<Value>(&line) {
-                if let Some(id) = event.get("session_id").and_then(Value::as_str) {
-                    *session.lock().unwrap() = Some(id.to_string());
+                // Remember which session continues this chat. Claude Code
+                // drops old sessions; when this one is gone, forget it so the
+                // next message starts a new one instead of failing again.
+                let lost = event.get("startup_failure_reason").and_then(Value::as_str) == Some(SESSION_LOST);
+                let current = if lost { None } else { event.get("session_id").and_then(Value::as_str) };
+                if (lost || current.is_some()) && current != session.as_deref() {
+                    session = current.map(str::to_string);
+                    if let Err(e) = store.set_session(&reader_thread, current) {
+                        eprintln!("{e}");
+                    }
                 }
             }
-            let _ = events.emit("agent-event", line);
+            let _ = events.emit("agent-event", AgentLine { thread: &reader_thread, line: &line });
         }
-        let _ = events.emit("agent-exit", ());
+        let _ = events.emit("agent-exit", &reader_thread);
     });
     let errors = app.clone();
     std::thread::spawn(move || {
@@ -163,34 +189,43 @@ fn spawn(app: &AppHandle, cwd: PathBuf, session: &Arc<Mutex<Option<String>>>) ->
         }
     });
 
-    Ok(Running { child, stdin, cwd })
+    Ok(Running { child, stdin, cwd, thread })
 }
 
-/// Sends one message, starting or restarting Claude Code if needed
+fn store(app: &AppHandle, state: &AppState) -> Result<Store, String> {
+    Store::for_folder(app, &working_dir(app, state)?)
+}
+
+/// Sends one message to a chat, starting Claude Code on that chat if it is
+/// not already there
 #[tauri::command]
 pub async fn agent_send(
     app: AppHandle,
     state: State<'_, AppState>,
     agent: State<'_, Agent>,
+    thread: String,
     text: String,
 ) -> Result<(), String> {
     let cwd = working_dir(&app, &state)?;
+    let store = Store::for_folder(&app, &cwd)?;
+    // Creates the chat's entry, and refuses an id that is not a plain one
+    if store.session(&thread).is_none() {
+        store.set_session(&thread, None)?;
+    }
     let mut running = agent.running.lock().unwrap();
 
     let reusable = match running.as_mut() {
-        Some(current) => current.cwd == cwd && matches!(current.child.try_wait(), Ok(None)),
+        Some(current) => {
+            current.cwd == cwd && current.thread == thread && matches!(current.child.try_wait(), Ok(None))
+        }
         None => false,
     };
     if !reusable {
         if let Some(mut old) = running.take() {
-            // A different folder is a different conversation
-            if old.cwd != cwd {
-                *agent.session.lock().unwrap() = None;
-            }
             let _ = old.child.kill();
             let _ = old.child.wait();
         }
-        *running = Some(spawn(&app, cwd, &agent.session)?);
+        *running = Some(spawn(&app, cwd, thread, store)?);
     }
 
     let message = json!({ "type": "user", "message": { "role": "user", "content": text } });
@@ -200,17 +235,51 @@ pub async fn agent_send(
         .map_err(|e| format!("Could not send the message to Claude Code: {e}"))
 }
 
-/// Interrupts the current turn. The conversation resumes on the next message.
+/// Interrupts the current turn. The chat resumes on its next message.
 #[tauri::command]
 pub async fn agent_stop(agent: State<'_, Agent>) -> Result<(), String> {
     agent.kill();
     Ok(())
 }
 
-/// Ends the conversation and forgets it
+/// The saved chats of the open folder, most recent first
 #[tauri::command]
-pub async fn agent_reset(agent: State<'_, Agent>) -> Result<(), String> {
-    agent.kill();
-    *agent.session.lock().unwrap() = None;
-    Ok(())
+pub async fn agent_threads(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<ThreadSummary>, String> {
+    Ok(store(&app, &state)?.list())
+}
+
+/// What the panel saved for a chat, or null if there is nothing
+#[tauri::command]
+pub async fn agent_thread_load(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Option<Value>, String> {
+    store(&app, &state)?.load(&id)
+}
+
+/// Saves what the panel shows for a chat, and the title it is listed under
+#[tauri::command]
+pub async fn agent_thread_save(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    title: String,
+    items: Value,
+) -> Result<(), String> {
+    store(&app, &state)?.save(&id, &title, &items)
+}
+
+#[tauri::command]
+pub async fn agent_thread_delete(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    agent: State<'_, Agent>,
+    id: String,
+) -> Result<(), String> {
+    let holds_it = agent.running.lock().unwrap().as_ref().is_some_and(|running| running.thread == id);
+    if holds_it {
+        agent.kill();
+    }
+    store(&app, &state)?.delete(&id)
 }

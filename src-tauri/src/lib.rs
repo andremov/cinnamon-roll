@@ -21,6 +21,7 @@ use tauri_plugin_dialog::DialogExt;
 
 mod agent;
 mod control;
+mod threads;
 mod titlebar;
 
 const PATTERN_EXTENSIONS: [&str; 3] = ["strudel", "js", "mjs"];
@@ -570,7 +571,10 @@ pub fn run() {
             control::control_reply,
             agent::agent_send,
             agent::agent_stop,
-            agent::agent_reset,
+            agent::agent_threads,
+            agent::agent_thread_load,
+            agent::agent_thread_save,
+            agent::agent_thread_delete,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

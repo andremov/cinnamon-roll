@@ -1,0 +1,149 @@
+/* The assistant's list of saved chats, and the code a message points at.
+   The rest of the assistant's styles are in global.css. */
+
+.sidebar-actions .icon-button.is-active {
+  color: var(--accent);
+}
+
+.agent-messages[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------------- chat list */
+
+.agent-chats {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.agent-chats-empty {
+  padding: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.agent-chat {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.agent-chat:hover,
+.agent-chat:focus-within {
+  background: var(--bg-elevated);
+}
+
+.agent-chat-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent-chat-title {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.agent-chat.is-current .agent-chat-title {
+  color: var(--accent);
+}
+
+.agent-chat-time {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* The delete button stays out of the way until its row is pointed at */
+.agent-chat .icon-button {
+  opacity: 0;
+}
+
+.agent-chat:hover .icon-button,
+.agent-chat .icon-button:focus-visible {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------- code references */
+
+.agent-references {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.agent-user .agent-references {
+  margin-bottom: 5px;
+}
+
+.agent-reference {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 1px 6px;
+  overflow: hidden;
+  background: var(--accent-glow);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-code);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+.agent-reference button {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-right: -3px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  cursor: pointer;
+}
+
+.agent-reference button:hover {
+  background: var(--accent-dim);
+}
+
+/* ----------------------------------------------------------------- input */
+
+.agent-input {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.agent-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.agent-input-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.agent-input-buttons .icon-button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
