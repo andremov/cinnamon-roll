@@ -223,6 +223,40 @@ code {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+/* Where the top bar is the window's title bar, the window is dragged by it
+   and the system draws the window's buttons over one end of it. The colour
+   behind those buttons on Windows is BAR_COLOR in src-tauri/src/titlebar.rs. */
+[data-titlebar] .topbar {
+  position: relative;
+  app-region: drag;
+  user-select: none;
+}
+
+[data-titlebar] .topbar :is(button, input) {
+  app-region: no-drag;
+}
+
+[data-titlebar="windows"] .topbar {
+  padding-right: calc(var(--window-controls-width, 0px) + 6px);
+}
+
+[data-titlebar="mac"] .topbar {
+  padding-left: 80px;
+}
+
+/* The window's top edge, which the bar would otherwise swallow */
+.topbar-resize {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  cursor: ns-resize;
+  app-region: no-drag;
+}
+
+[data-maximized] .topbar-resize {
+  display: none;
+}
+
 .topbar-side {
   display: flex;
   align-items: center;

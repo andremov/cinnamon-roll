@@ -3,6 +3,8 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 
 export const isTauri = "__TAURI_INTERNALS__" in window;
+export const isWindows = navigator.userAgent.includes("Windows");
+export const isMac = navigator.userAgent.includes("Macintosh");
 
 export interface DirEntry {
   name: string;
@@ -59,6 +61,15 @@ export const sendOsc = (message: {
   args: Array<string | number | boolean>;
   timestampMs: number;
 }) => invoke<void>("send_osc", message);
+
+// Window
+export interface WindowControls {
+  /** Width in CSS pixels of the corner holding the system's window buttons, or 0 */
+  width: number;
+  height: number;
+  maximized: boolean;
+}
+export const windowControls = () => invoke<WindowControls>("window_controls");
 
 // Command-line tool and assistant
 export const controlReply = (id: number, result: unknown) => invoke<void>("control_reply", { id, result });

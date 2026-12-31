@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu, type MenuItemOptions, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
-import { baseName, isTauri } from "../native";
+import { baseName, isTauri, isWindows } from "../native";
 
 export interface MenuActions {
   newFile: () => void;
@@ -25,14 +26,23 @@ type SimpleAction = keyof Omit<MenuActions, "openPath">;
 const SEPARATOR: Item = { item: "Separator" };
 const CLIPBOARD: Item[] = [{ item: "Cut" }, { item: "Copy" }, { item: "Paste" }, { item: "SelectAll" }];
 
-// Installs the top menu bar and the right-click menus. Menus are native, so
-// they only exist inside the Tauri window.
+/**
+ * True where the menus have no menu bar to live in. On Windows the top bar
+ * takes the place of the title bar and the menu bar under it, so the menus
+ * open from a button and their shortcuts are bound by the window itself.
+ */
+export const menuInTopBar = isTauri && isWindows;
+
+// Installs the main menu and the right-click menus. Menus are native, so
+// they only exist inside the Tauri window. Returns a function that opens the
+// main menu at a point in the window, where it is not a menu bar.
 // Save, Play and Stop have no accelerator here because the window already
 // handles Ctrl+S, Ctrl+Enter and Ctrl+. itself; a second binding would run
 // them twice.
 export function useMenus(actions: MenuActions) {
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
+  const [mainMenu, setMainMenu] = useState<Menu | null>(null);
 
   useEffect(() => {
     if (!isTauri) return;
@@ -94,7 +104,10 @@ export function useMenus(actions: MenuActions) {
         },
       ],
     })
-      .then((menu) => menu.setAsAppMenu())
+      .then(async (menu) => {
+        if (menuInTopBar) setMainMenu(menu);
+        else await menu.setAsAppMenu();
+      })
       .catch((err) => console.error("Failed to create app menu:", err));
 
     const onContextMenu = (event: MouseEvent) => {
@@ -135,4 +148,9 @@ export function useMenus(actions: MenuActions) {
     document.addEventListener("contextmenu", onContextMenu);
     return () => document.removeEventListener("contextmenu", onContextMenu);
   }, []);
+
+  if (!mainMenu) return undefined;
+  return (x: number, y: number) => {
+    mainMenu.popup(new LogicalPosition(x, y)).catch((err) => console.error("Failed to show the menu:", err));
+  };
 }

@@ -21,6 +21,7 @@ use tauri_plugin_dialog::DialogExt;
 
 mod agent;
 mod control;
+mod titlebar;
 
 const PATTERN_EXTENSIONS: [&str; 3] = ["strudel", "js", "mjs"];
 const AUDIO_EXTENSIONS: [&str; 7] = ["wav", "mp3", "ogg", "flac", "aif", "aiff", "m4a"];
@@ -540,6 +541,11 @@ pub fn run() {
             if let Err(e) = control::start(handle.clone()) {
                 eprintln!("{e}");
             }
+            // The window starts hidden so it is never seen with the wrong frame
+            if let Some(window) = app.get_webview_window("main") {
+                titlebar::install(&window);
+                let _ = window.show();
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -560,6 +566,7 @@ pub fn run() {
             pick_recording_path,
             write_recording,
             send_osc,
+            titlebar::window_controls,
             control::control_reply,
             agent::agent_send,
             agent::agent_stop,

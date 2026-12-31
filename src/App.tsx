@@ -8,7 +8,8 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel } from "./components/AgentPanel";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { useControl } from "./hooks/useControl";
-import { useMenus } from "./hooks/useMenus";
+import { menuInTopBar, useMenus } from "./hooks/useMenus";
+import { useTitleBar } from "./hooks/useTitleBar";
 import { useResizable } from "./hooks/useResizable";
 import { baseName, isTauri, pickRecordingPath, writeRecording } from "./native";
 import { startRecording, type Recording } from "./strudel/recorder";
@@ -199,7 +200,8 @@ export default function App() {
     sounds: (args) => ({ sounds: listSounds(typeof args.filter === "string" ? args.filter : "") }),
   });
 
-  useMenus({
+  useTitleBar();
+  const openMenu = useMenus({
     newFile: workspace.newFile,
     openFile: workspace.openFile,
     openFolder: workspace.openFolder,
@@ -217,19 +219,31 @@ export default function App() {
   });
 
   // Ctrl+S is handled here because the editor has no save command. The other
-  // shortcuts are menu accelerators in the desktop app, so they are only
-  // bound here when running in a plain browser.
-  const shortcuts = useRef({ save: workspace.save, toggleSidebar, toggleConsole, openSettings });
-  shortcuts.current = { save: workspace.save, toggleSidebar, toggleConsole, openSettings };
+  // shortcuts belong to the menu bar where the desktop app has one, so they
+  // are only bound here in a plain browser, or where the menu is a button.
+  const shortcuts = useRef<Record<string, (() => void) | undefined>>({});
+  shortcuts.current = {
+    s: isTauri ? workspace.save : undefined,
+    ...(isTauri && !menuInTopBar
+      ? {}
+      : {
+          n: workspace.newFile,
+          o: workspace.openFile,
+          "shift+o": workspace.openFolder,
+          "shift+s": workspace.saveAs,
+          ",": openSettings,
+          "shift+r": toggleRecording,
+          b: toggleSidebar,
+          j: toggleConsole,
+          "shift+a": toggleAgent,
+        }),
+  };
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
-      const key = event.key.toLowerCase();
-      if (key === "s" && isTauri) shortcuts.current.save();
-      else if (key === "b" && !isTauri) shortcuts.current.toggleSidebar();
-      else if (key === "j" && !isTauri) shortcuts.current.toggleConsole();
-      else if (key === "," && !isTauri) shortcuts.current.openSettings();
-      else return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const action = shortcuts.current[(event.shiftKey ? "shift+" : "") + event.key.toLowerCase()];
+      if (!action) return;
+      action();
       event.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
@@ -257,6 +271,7 @@ export default function App() {
         onToggleSidebar={toggleSidebar}
         onToggleAgent={toggleAgent}
         onOpenSettings={openSettings}
+        onOpenMenu={openMenu}
       />
       <div
         className="workbench"

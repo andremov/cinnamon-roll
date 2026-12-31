@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { CycleMeter } from "./CycleMeter";
 import { Icon } from "./Icon";
+import { ownTitleBar, resizeWindowFromTop } from "../hooks/useTitleBar";
+import { isMac } from "../native";
 
 interface TopBarProps {
   playing: boolean;
@@ -20,6 +22,8 @@ interface TopBarProps {
   onToggleSidebar: () => void;
   onToggleAgent: () => void;
   onOpenSettings: () => void;
+  /** Opens the main menu at a point in the window. Only given where there is no menu bar. */
+  onOpenMenu?: (x: number, y: number) => void;
 }
 
 const MIN_BPM = 20;
@@ -66,11 +70,31 @@ function TempoField({ bpm, onChange }: { bpm: number; onChange: (bpm: number) =>
 }
 
 // The bar across the top of the window: the open file, playback, and the
-// buttons that show or hide the side panes
+// buttons that show or hide the side panes. On Windows and macOS it is also
+// the window's title bar: the window is dragged by it, and the system draws
+// its own buttons over one end (see hooks/useTitleBar.ts).
 export function TopBar(props: TopBarProps) {
   return (
-    <header className="topbar">
+    // WebView2 drags by the app-region style; macOS needs Tauri's attribute
+    <header className="topbar" data-tauri-drag-region={isMac && ownTitleBar ? "" : undefined}>
+      {ownTitleBar && !isMac && <div className="topbar-resize" onMouseDown={resizeWindowFromTop} />}
       <div className="topbar-side">
+        {props.onOpenMenu && (
+          <button
+            className="tool-button"
+            title="Menu"
+            aria-label="Menu"
+            aria-haspopup="menu"
+            // Keeps the focus where it is, so Edit > Copy still has something to copy
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              props.onOpenMenu?.(box.left, box.bottom + 4);
+            }}
+          >
+            <Icon name="menu" />
+          </button>
+        )}
         <button
           className={`tool-button ${props.sidebarOpen ? "is-active" : ""}`}
           title="Show or hide files (Ctrl+B)"

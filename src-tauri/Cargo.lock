@@ -3365,6 +3365,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tiny_http",
+ "windows",
 ]
 
 [[package]]
