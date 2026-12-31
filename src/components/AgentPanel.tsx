@@ -743,8 +743,9 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
                 <Hint label="Use the suggested message" shortcut="Tab" side="top">
                   <button
                     type="button"
-                    // The thick bottom edge makes it read as a key on a keyboard
-                    className="pointer-events-auto ml-0.5 inline-flex items-center gap-1 rounded-md border border-b-2 bg-popover px-1.5 align-middle text-[11px] leading-[1.35] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    // The thick bottom edge makes it read as a key on a keyboard. Its corners
+                    // and edge are its own, since some themes would make it a faint pill.
+                    className="pointer-events-auto ml-0.5 inline-flex items-center gap-1 rounded-[4px] border border-b-2 border-muted-foreground/50 bg-popover px-1.5 align-middle text-[11px] leading-[1.35] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     aria-label={`Use the suggested message: ${suggestion}`}
                     onClick={() => takeSuggestion(suggestion)}
                   >
