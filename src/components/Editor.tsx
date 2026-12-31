@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Transaction, type EditorState } from "@codemirror/state";
 import {
   StrudelMirror,
@@ -9,6 +9,9 @@ import {
 } from "@strudel/codemirror";
 import { transpiler } from "@strudel/transpiler";
 import { getAudioContext, webaudioOutput } from "@strudel/webaudio";
+import { MessageSquareText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { watchSelection, type SelectionAnchor } from "@/lib/selectionWatcher";
 import { initAudio, prebake } from "../strudel/setup";
 
 /** A piece of the code, and the lines it spans, counted from 1 */
@@ -49,6 +52,8 @@ interface EditorProps {
   initialDocument: { id: string; code: string };
   onCodeChange: (code: string) => void;
   onPlayingChange: (playing: boolean) => void;
+  /** The button that appears over a finished selection was clicked */
+  onAskAboutSelection: () => void;
 }
 
 const DEFAULTS_KEY = "strudel-desktop.editorDefaults";
@@ -73,11 +78,15 @@ function seedEditorSettings() {
 // Wraps Strudel's own editor, which handles evaluation, scheduling, note
 // highlighting and inline visuals such as ._punchcard() and sliders.
 export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(props, ref) {
+  const paneRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mirrorRef = useRef<any>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
+  /** Where the button over the selection is, or null while there is none */
+  const [askAnchor, setAskAnchor] = useState<SelectionAnchor | null>(null);
+  const selectionRef = useRef<ReturnType<typeof watchSelection> | null>(null);
   /** Editor state of each open document that is not showing */
   const statesRef = useRef(new Map<string, EditorState>());
   /** A state with no history, which the state for a new document is made from */
@@ -101,6 +110,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       const rect = canvas.getBoundingClientRect();
       canvas.width = rect.width * window.devicePixelRatio;
       canvas.height = rect.height * window.devicePixelRatio;
+      selectionRef.current?.refresh();
     };
     const observer = new ResizeObserver(fitCanvas);
     observer.observe(canvas);
@@ -129,10 +139,14 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       },
     });
     mirrorRef.current = mirror;
+    // Before the blank state is kept, so that every document is watched
+    selectionRef.current = watchSelection(mirror.editor, paneRef.current!, setAskAnchor);
     blankStateRef.current = mirror.editor.state;
 
     return () => {
       observer.disconnect();
+      selectionRef.current?.destroy();
+      selectionRef.current = null;
       mirror.stop();
       mirror.clear();
       mirror.editor.destroy();
@@ -181,7 +195,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         currentIdRef.current = id;
         if (state !== view.state) {
           view.setState(state);
-          // Swapping the state skips the change listener that keeps these current
+          // Swapping the state skips the change listeners that keep these current
+          selectionRef.current?.refresh();
           mirror.code = code;
           mirror.repl.setCode?.(code);
         }
@@ -228,9 +243,25 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
 
   return (
     // Strudel's editor theme sets --background
-    <div data-pane="editor" className="relative h-full bg-[color:var(--background,var(--color-background))]">
+    <div ref={paneRef} data-pane="editor" className="relative h-full bg-[color:var(--background,var(--color-background))]">
       <canvas ref={canvasRef} id="test-canvas" className="pointer-events-none absolute inset-0 size-full" />
       <div ref={rootRef} className="absolute inset-0 overflow-auto" />
+      {askAnchor && (
+        <Button
+          className="absolute z-10 animate-in shadow-md duration-150 fade-in-0 zoom-in-95"
+          style={askAnchor}
+          // Taking the focus would hide the button before the click lands
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setAskAnchor(null);
+            props.onAskAboutSelection();
+          }}
+        >
+          <MessageSquareText className="size-3.5" />
+          Ask about this
+          <span className="text-faint">Ctrl+L</span>
+        </Button>
+      )}
     </div>
   );
 });

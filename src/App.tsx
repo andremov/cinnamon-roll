@@ -341,6 +341,7 @@ export default function App() {
               initialDocument={initialDocument}
               onCodeChange={workspace.edit}
               onPlayingChange={setPlaying}
+              onAskAboutSelection={askAboutSelection}
             />
           </div>
           {consoleOpen && (
