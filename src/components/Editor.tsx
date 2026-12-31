@@ -227,9 +227,10 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
   );
 
   return (
-    <div className="editor">
-      <canvas ref={canvasRef} id="test-canvas" className="editor-canvas" />
-      <div ref={rootRef} className="editor-code" />
+    // Strudel's editor theme sets --background
+    <div data-pane="editor" className="relative h-full bg-[color:var(--background,var(--color-background))]">
+      <canvas ref={canvasRef} id="test-canvas" className="pointer-events-none absolute inset-0 size-full" />
+      <div ref={rootRef} className="absolute inset-0 overflow-auto" />
     </div>
   );
 });

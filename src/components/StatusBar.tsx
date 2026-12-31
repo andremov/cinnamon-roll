@@ -1,5 +1,7 @@
-import type { LogEntry } from "./Console";
-import { Icon } from "./Icon";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { Hint } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { LOG_COLOR, type LogEntry } from "./Console";
 
 interface StatusBarProps {
   /** The newest console line, shown so the console can stay closed */
@@ -11,22 +13,27 @@ interface StatusBarProps {
 
 // The strip along the bottom of the window
 export function StatusBar({ latest, consoleOpen, folder, onToggleConsole }: StatusBarProps) {
+  const Chevron = consoleOpen ? ChevronDown : ChevronUp;
   return (
-    <footer className="statusbar">
-      <button
-        className="statusbar-console"
-        title="Show or hide the console (Ctrl+J)"
-        aria-expanded={consoleOpen}
-        onClick={onToggleConsole}
-      >
-        <Icon name={consoleOpen ? "chevron-down" : "chevron-up"} size={12} />
-        <span>Console</span>
-        {!consoleOpen && latest && (
-          <span className={`statusbar-message statusbar-${latest.type}`}>{latest.message}</span>
-        )}
-      </button>
+    <footer className="flex items-center justify-between gap-4 border-t border-hairline bg-panel pr-2.5 pl-1 text-[11.5px] text-faint">
+      <Hint label="Show or hide the console" shortcut="Ctrl+J" side="top">
+        <button
+          className="flex h-full min-w-0 items-center gap-1.5 px-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+          aria-expanded={consoleOpen}
+          onClick={onToggleConsole}
+        >
+          <Chevron className="size-3 shrink-0" />
+          <span>Console</span>
+          {!consoleOpen && latest && (
+            <span className={cn("ml-1.5 truncate font-mono text-[11px] text-faint", LOG_COLOR[latest.type])}>
+              {latest.message}
+            </span>
+          )}
+        </button>
+      </Hint>
       {folder && (
-        <span className="statusbar-folder" title="The open folder">
+        // Right-to-left cuts long paths at the start, where they are least useful
+        <span className="max-w-1/2 shrink-0 truncate font-mono text-[11px] [direction:rtl]" title="The open folder">
           {folder}
         </span>
       )}

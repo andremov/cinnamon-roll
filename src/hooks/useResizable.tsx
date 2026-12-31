@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { useCallback, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 interface ResizableOptions {
@@ -40,13 +41,13 @@ export function useResizable(options: ResizableOptions) {
     const start = axis === "x" ? event.clientX : event.clientY;
     const startSize = size;
     handle.setPointerCapture(event.pointerId);
-    handle.classList.add("is-dragging");
+    handle.toggleAttribute("data-dragging", true);
     const onMove = (move: globalThis.PointerEvent) => {
       const delta = (axis === "x" ? move.clientX : move.clientY) - start;
       apply(startSize + (inverted ? -delta : delta));
     };
     const onEnd = () => {
-      handle.classList.remove("is-dragging");
+      handle.toggleAttribute("data-dragging", false);
       handle.removeEventListener("pointermove", onMove);
       handle.removeEventListener("pointerup", onEnd);
       handle.removeEventListener("pointercancel", onEnd);
@@ -67,7 +68,12 @@ export function useResizable(options: ResizableOptions) {
 
   const handle = (
     <div
-      className={`resize-handle resize-handle-${axis}`}
+      // The line between two panes. Its ::after is a wider strip to grab than the line that shows.
+      className={cn(
+        "relative z-2 shrink-0 bg-hairline transition-colors after:absolute after:content-['']",
+        "hover:bg-primary focus-visible:bg-primary focus-visible:outline-none data-dragging:bg-primary",
+        axis === "x" ? "w-px cursor-col-resize after:inset-y-0 after:-inset-x-1" : "h-px cursor-row-resize after:inset-x-0 after:-inset-y-1"
+      )}
       role="separator"
       aria-orientation={axis === "x" ? "vertical" : "horizontal"}
       aria-valuenow={size}

@@ -1,8 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { X } from "lucide-react";
 import { codemirrorSettings, themes } from "@strudel/codemirror";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Hint } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { getAudioDeviceName, listAudioDevices, listMidiOutputs, setAudioDevice } from "../strudel/setup";
-import { Icon } from "./Icon";
 import { SamplesPanel } from "./SamplesPanel";
+import { SettingsGroup, SettingsList, SettingsListItem, SettingsNote, SettingsRow, SettingsText } from "./SettingsParts";
 
 type Log = (message: string, type?: "info" | "error") => void;
 
@@ -25,13 +33,25 @@ type Section = (typeof SECTIONS)[number];
 const MIN_FONT_SIZE = 10;
 const MAX_FONT_SIZE = 32;
 
+/** Stands for the system's default output, since a select item cannot have an empty value */
+const DEFAULT_DEVICE = "default-device";
+
+// The dialog's contents are discarded when it closes, so what took a
+// permission prompt to find out is kept here for the next time it opens
+let knownDevices: string[] | null = null;
+let knownMidiOutputs: string[] | null = null;
+
+const selectTrigger = "w-[200px] bg-popover text-xs";
+const selectItem = "text-xs";
+
 function AudioSettings({ log }: { log: Log }) {
-  const [devices, setDevices] = useState<string[] | null>(null);
+  const [devices, setDevices] = useState(knownDevices);
   const [device, setDevice] = useState(getAudioDeviceName() ?? "");
 
   const loadDevices = async () => {
     try {
-      setDevices(await listAudioDevices());
+      knownDevices = await listAudioDevices();
+      setDevices(knownDevices);
     } catch (err) {
       log(`Could not list audio devices: ${err}`, "error");
     }
@@ -48,39 +68,46 @@ function AudioSettings({ log }: { log: Log }) {
   };
 
   return (
-    <section className="settings-group">
-      <h3>Output device</h3>
+    <SettingsGroup title="Output device">
       {devices ? (
-        <select className="select" value={device} onChange={(event) => chooseDevice(event.target.value)}>
-          {!devices.includes(device) && <option value={device}>{device || "System default"}</option>}
-          {devices.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <Select value={device || DEFAULT_DEVICE} onValueChange={chooseDevice}>
+          <SelectTrigger size="sm" className={cn(selectTrigger, "w-full max-w-[280px]")} aria-label="Output device">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {!devices.includes(device) && (
+              <SelectItem className={selectItem} value={device || DEFAULT_DEVICE}>
+                {device || "System default"}
+              </SelectItem>
+            )}
+            {devices.map((name) => (
+              <SelectItem key={name} className={selectItem} value={name}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ) : (
         <>
-          <p className="settings-text">Playing through: {device || "System default"}</p>
-          <button className="button" onClick={loadDevices}>
-            Choose Device...
-          </button>
-          <p className="settings-dim">
+          <SettingsText>Playing through: {device || "System default"}</SettingsText>
+          <Button onClick={loadDevices}>Choose Device...</Button>
+          <SettingsNote>
             Listing devices asks for microphone access, which is how the system reveals device names. Nothing is
             recorded from it.
-          </p>
+          </SettingsNote>
         </>
       )}
-    </section>
+    </SettingsGroup>
   );
 }
 
 function ConnectionSettings({ log }: { log: Log }) {
-  const [midiOutputs, setMidiOutputs] = useState<string[] | null>(null);
+  const [midiOutputs, setMidiOutputs] = useState(knownMidiOutputs);
 
   const loadMidi = async () => {
     try {
-      setMidiOutputs(await listMidiOutputs());
+      knownMidiOutputs = await listMidiOutputs();
+      setMidiOutputs(knownMidiOutputs);
     } catch (err) {
       log(`MIDI is not available: ${err}`, "error");
     }
@@ -88,36 +115,32 @@ function ConnectionSettings({ log }: { log: Log }) {
 
   return (
     <>
-      <section className="settings-group">
-        <h3>MIDI</h3>
-        <p className="settings-text">
+      <SettingsGroup title="MIDI">
+        <SettingsText>
           Add <code>.midi()</code> to a pattern to send it to a MIDI device, or <code>.midi("name")</code> to pick one.
-        </p>
+        </SettingsText>
         {midiOutputs ? (
           midiOutputs.length ? (
-            <ul className="settings-list">
+            <SettingsList>
               {midiOutputs.map((name) => (
-                <li key={name}>
+                <SettingsListItem key={name}>
                   <code>{name}</code>
-                </li>
+                </SettingsListItem>
               ))}
-            </ul>
+            </SettingsList>
           ) : (
-            <p className="settings-dim">No MIDI outputs found.</p>
+            <SettingsNote>No MIDI outputs found.</SettingsNote>
           )
         ) : (
-          <button className="button" onClick={loadMidi}>
-            Find MIDI Devices
-          </button>
+          <Button onClick={loadMidi}>Find MIDI Devices</Button>
         )}
-      </section>
-      <section className="settings-group">
-        <h3>OSC</h3>
-        <p className="settings-text">
+      </SettingsGroup>
+      <SettingsGroup title="OSC">
+        <SettingsText>
           Add <code>.osc()</code> to send a pattern to SuperDirt at <code>127.0.0.1:57120</code>. No bridge program is
           needed. Use <code>.oschost("...")</code> and <code>.oscport(...)</code> for another target.
-        </p>
-      </section>
+        </SettingsText>
+      </SettingsGroup>
     </>
   );
 }
@@ -131,22 +154,24 @@ function EditorSettingsSection({ onChange }: { onChange: (settings: Partial<Edit
   };
 
   return (
-    <section className="settings-group">
-      <h3>Appearance</h3>
-      <label className="settings-row">
-        <span>Theme</span>
-        <select className="select" value={settings.theme} onChange={(event) => update({ theme: event.target.value })}>
-          {Object.keys(themes).map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="settings-row">
-        <span>Font size</span>
-        <input
-          className="select settings-number"
+    <SettingsGroup title="Appearance">
+      <SettingsRow label="Theme">
+        <Select value={settings.theme} onValueChange={(theme) => update({ theme })}>
+          <SelectTrigger size="sm" className={selectTrigger}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" className="max-h-72">
+            {Object.keys(themes).map((name) => (
+              <SelectItem key={name} className={selectItem} value={name}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+      <SettingsRow label="Font size">
+        <Input
+          className="h-8 w-[72px] bg-popover px-2 text-xs md:text-xs"
           type="number"
           min={MIN_FONT_SIZE}
           max={MAX_FONT_SIZE}
@@ -156,83 +181,67 @@ function EditorSettingsSection({ onChange }: { onChange: (settings: Partial<Edit
             if (fontSize >= MIN_FONT_SIZE && fontSize <= MAX_FONT_SIZE) update({ fontSize });
           }}
         />
-      </label>
-      <label className="settings-row">
-        <span>Wrap long lines</span>
-        <input
-          type="checkbox"
+      </SettingsRow>
+      <SettingsRow label="Wrap long lines">
+        <Switch
           checked={settings.isLineWrappingEnabled}
-          onChange={(event) => update({ isLineWrappingEnabled: event.target.checked })}
+          onCheckedChange={(isLineWrappingEnabled) => update({ isLineWrappingEnabled })}
         />
-      </label>
-    </section>
+      </SettingsRow>
+    </SettingsGroup>
   );
 }
 
 // Everything that is set up once and then left alone: audio output, the
 // sample library, MIDI and OSC, and how the editor looks
 export function SettingsDialog({ open, onClose, onEditorSettingsChange, log }: SettingsDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [section, setSection] = useState<Section>("Audio");
-  // Sections mount the first time the dialog opens and then stay, so a pack
-  // download keeps its progress while the dialog is closed
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const dialog = dialogRef.current!;
-    if (open && !dialog.open) {
-      setMounted(true);
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="settings"
-      aria-label="Settings"
-      onClose={onClose}
-      onClick={(event) => {
-        // The dialog element itself is only hit when the click lands on the backdrop
-        if (event.target === dialogRef.current) onClose();
-      }}
-    >
-      <nav className="settings-nav">
-        <h2>Settings</h2>
-        {SECTIONS.map((name) => (
-          <button
-            key={name}
-            className={`settings-nav-item ${name === section ? "is-active" : ""}`}
-            aria-current={name === section}
-            onClick={() => setSection(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </nav>
-      <div className="settings-body">
-        <button className="icon-button settings-close" title="Close (Esc)" aria-label="Close settings" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-        {mounted && (
-          <>
-            <div hidden={section !== "Audio"}>
-              <AudioSettings log={log} />
-            </div>
-            <div hidden={section !== "Samples"}>
-              <SamplesPanel log={log} />
-            </div>
-            <div hidden={section !== "MIDI and OSC"}>
-              <ConnectionSettings log={log} />
-            </div>
-            <div hidden={section !== "Editor"}>
-              <EditorSettingsSection onChange={onEditorSettingsChange} />
-            </div>
-          </>
-        )}
-      </div>
-    </dialog>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="grid h-[min(520px,calc(100vh-80px))] w-[min(760px,calc(100vw-80px))] max-w-none grid-cols-[176px_minmax(0,1fr)] gap-0 overflow-hidden bg-card p-0 shadow-[0_24px_80px_rgba(0,0,0,0.6)] sm:max-w-none"
+      >
+        <nav className="flex flex-col gap-0.5 border-r border-hairline bg-panel px-2 py-4">
+          <DialogTitle className="px-2.5 pb-3 text-[15px] leading-normal font-bold">Settings</DialogTitle>
+          {SECTIONS.map((name) => (
+            <button
+              key={name}
+              className={cn(
+                "rounded-md px-2.5 py-[7px] text-left text-[13px]",
+                name === section
+                  ? "bg-primary/12 text-primary"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
+              )}
+              aria-current={name === section}
+              onClick={() => setSection(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </nav>
+        <div className="relative overflow-y-auto px-7 pt-5 pb-7">
+          <Hint label="Close" shortcut="Esc">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-3 right-3"
+              aria-label="Close settings"
+              onClick={onClose}
+            >
+              <X />
+            </Button>
+          </Hint>
+          <div>
+            {section === "Audio" && <AudioSettings log={log} />}
+            {section === "Samples" && <SamplesPanel log={log} />}
+            {section === "MIDI and OSC" && <ConnectionSettings log={log} />}
+            {section === "Editor" && <EditorSettingsSection onChange={onEditorSettingsChange} />}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

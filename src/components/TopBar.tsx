@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { Circle, Menu, PanelRight, Play, Settings, Square } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { CycleMeter } from "./CycleMeter";
-import { Icon } from "./Icon";
 import { ownTitleBar, resizeWindowFromTop } from "../hooks/useTitleBar";
 import { isMac } from "../native";
 
@@ -41,25 +44,28 @@ function TempoField({ bpm, onChange }: { bpm: number; onChange: (bpm: number) =>
   };
 
   return (
-    <label className="tempo" title={`Tempo, ${MIN_BPM} to ${MAX_BPM} beats per minute`}>
-      <input
-        id="tempo"
-        type="number"
-        min={MIN_BPM}
-        max={MAX_BPM}
-        value={draft ?? shown}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-          else if (event.key === "Escape") {
-            setDraft(null);
-            event.currentTarget.blur();
-          }
-        }}
-      />
-      <span>bpm</span>
-    </label>
+    <Hint label={`Tempo, ${MIN_BPM} to ${MAX_BPM} beats per minute`}>
+      <label className="flex items-baseline gap-[5px] text-[11px] text-faint">
+        <input
+          id="tempo"
+          className="w-[46px] [appearance:textfield] rounded-sm border border-transparent bg-transparent py-[3px] text-right font-mono text-[13px] text-foreground hover:border-border focus:border-primary/30 focus:bg-background focus:px-[5px] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
+          type="number"
+          min={MIN_BPM}
+          max={MAX_BPM}
+          value={draft ?? shown}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            else if (event.key === "Escape") {
+              setDraft(null);
+              event.currentTarget.blur();
+            }
+          }}
+        />
+        <span>bpm</span>
+      </label>
+    </Hint>
   );
 }
 
@@ -69,70 +75,112 @@ function TempoField({ bpm, onChange }: { bpm: number; onChange: (bpm: number) =>
 // its own buttons over one end (see hooks/useTitleBar.ts).
 export function TopBar(props: TopBarProps) {
   return (
-    // WebView2 drags by the app-region style; macOS needs Tauri's attribute
-    <header className="topbar" data-tauri-drag-region={isMac && ownTitleBar ? "" : undefined}>
-      {ownTitleBar && !isMac && <div className="topbar-resize" onMouseDown={resizeWindowFromTop} />}
-      <div className="topbar-side">
+    // Where the bar is the title bar, the window is dragged by it and the
+    // system draws the window's buttons over one end of it. The colour behind
+    // those buttons on Windows is BAR_COLOR in src-tauri/src/titlebar.rs.
+    // WebView2 drags by the app-region style; macOS needs Tauri's attribute.
+    <header
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-b border-hairline bg-panel px-2.5",
+        "titlebar:relative titlebar:[app-region:drag] titlebar:select-none titlebar:[&_:is(button,input)]:[app-region:no-drag]",
+        "titlebar-mac:pl-20 titlebar-windows:pr-[calc(var(--window-controls-width,0px)+6px)]"
+      )}
+      data-tauri-drag-region={isMac && ownTitleBar ? "" : undefined}
+    >
+      {ownTitleBar && !isMac && (
+        // The window's top edge, which the bar would otherwise swallow
+        <div
+          className="absolute inset-x-0 top-0 h-1 cursor-ns-resize [app-region:no-drag] maximized:hidden"
+          onMouseDown={resizeWindowFromTop}
+        />
+      )}
+      <div className="flex min-w-0 items-center gap-1.5">
         {props.onOpenMenu && (
-          <button
-            className="tool-button"
-            title="Menu"
-            aria-label="Menu"
-            aria-haspopup="menu"
-            // Keeps the focus where it is, so Edit > Copy still has something to copy
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={(event) => {
-              const box = event.currentTarget.getBoundingClientRect();
-              props.onOpenMenu?.(box.left, box.bottom + 4);
-            }}
-          >
-            <Icon name="menu" />
-          </button>
+          <Hint label="Menu">
+            <Button
+              variant="ghost"
+              size="icon-lg"
+              aria-label="Menu"
+              aria-haspopup="menu"
+              // Keeps the focus where it is, so Edit > Copy still has something to copy
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={(event) => {
+                const box = event.currentTarget.getBoundingClientRect();
+                props.onOpenMenu?.(box.left, box.bottom + 4);
+              }}
+            >
+              <Menu />
+            </Button>
+          </Hint>
         )}
       </div>
 
-      <div className="transport">
+      <div className="flex items-center gap-2">
+        {/* Play is the one control used constantly, so it is the one filled button */}
         {props.playing ? (
-          <button className="play-button is-playing" title="Stop (Ctrl+.)" aria-label="Stop" onClick={props.onStop}>
-            <Icon name="stop" />
-          </button>
+          <Hint label="Stop" shortcut="Ctrl+.">
+            <Button
+              variant="default"
+              className="h-[30px] w-11 rounded-md border border-primary bg-primary/12 text-primary"
+              aria-label="Stop"
+              onClick={props.onStop}
+            >
+              <Square className="size-3.5 fill-current" />
+            </Button>
+          </Hint>
         ) : (
-          <button className="play-button" title="Play (Ctrl+Enter)" aria-label="Play" onClick={props.onPlay}>
-            <Icon name="play" />
-          </button>
+          <Hint label="Play" shortcut="Ctrl+Enter">
+            <Button
+              variant="default"
+              className="h-[30px] w-11 rounded-md border border-primary"
+              aria-label="Play"
+              onClick={props.onPlay}
+            >
+              <Play className="fill-current" />
+            </Button>
+          </Hint>
         )}
-        <button
-          className={`tool-button record-button ${props.recording ? "is-recording" : ""}`}
-          title={props.recording ? "Stop recording and save" : "Record to a WAV file (Ctrl+Shift+R)"}
-          aria-label={props.recording ? "Stop recording and save" : "Record to a WAV file"}
-          aria-pressed={props.recording}
-          onClick={props.onToggleRecording}
+        <Hint
+          label={props.recording ? "Stop recording and save" : "Record to a WAV file"}
+          shortcut={props.recording ? undefined : "Ctrl+Shift+R"}
         >
-          <Icon name="record" />
-        </button>
-        <span className="transport-divider" />
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className={cn(
+              "hover:text-destructive",
+              props.recording && "animate-pulse bg-destructive/20 text-destructive hover:bg-destructive/20"
+            )}
+            aria-label={props.recording ? "Stop recording and save" : "Record to a WAV file"}
+            aria-pressed={props.recording}
+            onClick={props.onToggleRecording}
+          >
+            <Circle className="size-3 fill-current" />
+          </Button>
+        </Hint>
+        <span className="mx-1 h-[18px] w-px bg-border" />
         <TempoField bpm={props.bpm} onChange={props.onBpmChange} />
         <CycleMeter playing={props.playing} getPosition={props.getPosition} />
       </div>
 
-      <div className="topbar-side topbar-end">
-        <button
-          className="tool-button"
-          title="Settings (Ctrl+,)"
-          aria-label="Settings"
-          onClick={props.onOpenSettings}
-        >
-          <Icon name="settings" />
-        </button>
-        <button
-          className={`tool-button ${props.sidebarOpen ? "is-active" : ""}`}
-          title={props.sidebarOpen ? "Hide sidebar (Ctrl+B)" : "Show sidebar (Ctrl+B)"}
-          aria-label={props.sidebarOpen ? "Hide sidebar" : "Show sidebar"}
-          aria-expanded={props.sidebarOpen}
-          onClick={props.onToggleSidebar}
-        >
-          <Icon name="sidebar-right" />
-        </button>
+      <div className="flex min-w-0 items-center justify-end gap-1.5">
+        <Hint label="Settings" shortcut="Ctrl+,">
+          <Button variant="ghost" size="icon-lg" aria-label="Settings" onClick={props.onOpenSettings}>
+            <Settings />
+          </Button>
+        </Hint>
+        <Hint label={props.sidebarOpen ? "Hide sidebar" : "Show sidebar"} shortcut="Ctrl+B">
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className={cn(props.sidebarOpen && "text-primary hover:text-primary")}
+            aria-label={props.sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            aria-expanded={props.sidebarOpen}
+            onClick={props.onToggleSidebar}
+          >
+            <PanelRight />
+          </Button>
+        </Hint>
       </div>
     </header>
   );

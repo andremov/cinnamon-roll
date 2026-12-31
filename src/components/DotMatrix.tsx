@@ -1,4 +1,5 @@
 import { useMemo, type CSSProperties } from "react";
+import { cn } from "@/lib/utils";
 
 export type DotMatrixPattern = "ripple" | "wave" | "orbit" | "sparkle";
 
@@ -6,8 +7,16 @@ interface DotMatrixProps {
   pattern: DotMatrixPattern;
   /** Dots per side */
   size?: number;
+  /** Large is for showing on its own; small sits beside a line of text */
+  scale?: "small" | "large";
   className?: string;
 }
+
+/** Dot size and gap in pixels, and the seconds one pass of the pattern takes */
+const SCALES = {
+  small: { dot: 2, seconds: 1.4 },
+  large: { dot: 4, seconds: 3.2 },
+};
 
 /**
  * Where in the cycle a dot lights up, from 0 to 1. Every dot runs the same
@@ -36,7 +45,8 @@ function phaseOf(pattern: DotMatrixPattern, x: number, y: number, size: number):
 }
 
 /** A small square grid of dots that light up in a moving pattern */
-export function DotMatrix({ pattern, size = 5, className }: DotMatrixProps) {
+export function DotMatrix({ pattern, size = 5, scale = "small", className }: DotMatrixProps) {
+  const { dot, seconds } = SCALES[scale];
   const phases = useMemo(() => {
     const result: number[] = [];
     for (let y = 0; y < size; y++) {
@@ -47,12 +57,24 @@ export function DotMatrix({ pattern, size = 5, className }: DotMatrixProps) {
 
   return (
     <span
-      className={`dot-matrix dot-matrix-${pattern} ${className ?? ""}`}
-      style={{ "--dot-matrix-size": size } as CSSProperties}
+      className={cn("inline-grid shrink-0 gap-(--dot-size)", className)}
+      style={
+        {
+          "--dot-size": `${dot}px`,
+          // The radar arm reads better turning a little faster
+          "--dot-duration": `${pattern === "orbit" ? seconds * 0.8 : seconds}s`,
+          gridTemplateColumns: `repeat(${size}, ${dot}px)`,
+        } as CSSProperties
+      }
       aria-hidden="true"
     >
       {phases.map((phase, index) => (
-        <span key={index} style={{ "--dot-phase": phase.toFixed(3) } as CSSProperties} />
+        <span
+          key={index}
+          // A negative delay starts each dot part-way through, so nothing waits to begin
+          className="size-(--dot-size) animate-dot rounded-full bg-primary opacity-[0.16] [animation-delay:calc((var(--dot-phase)-1)*var(--dot-duration))] motion-reduce:animate-none motion-reduce:opacity-[calc(0.25+var(--dot-phase)*0.6)]"
+          style={{ "--dot-phase": phase.toFixed(3) } as CSSProperties}
+        />
       ))}
     </span>
   );

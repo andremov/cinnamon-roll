@@ -128,11 +128,11 @@ export function useMenus(actions: MenuActions) {
       const target = event.target as Element;
       let items: Item[];
 
-      if (target.closest(".editor")) {
+      if (target.closest('[data-pane="editor"]')) {
         // No accelerator here: a second one for the same keys would run the action twice
         const ask: Item = { ...askAboutSelection, id: "ctx-ask-about-selection", accelerator: undefined };
         items = [...CLIPBOARD, SEPARATOR, ask, SEPARATOR, ...playback];
-      } else if (target.closest(".files")) {
+      } else if (target.closest('[data-pane="files"]')) {
         const path = target.closest("[data-file-path]")?.getAttribute("data-file-path");
         items = [
           ...(path

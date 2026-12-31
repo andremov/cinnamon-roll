@@ -23,8 +23,11 @@ import {
   type AgentThread,
 } from "../native";
 import { DotMatrix, type DotMatrixPattern } from "./DotMatrix";
-import { Icon } from "./Icon";
-import "../styles/agent-chats.css";
+import { History, Plus, TextSelect, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Hint } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 /** Code in the editor that a message points at */
 export interface CodeReference {
@@ -65,6 +68,16 @@ interface Item {
 
 /** What the assistant is doing while a turn runs */
 type Activity = "thinking" | "writing" | "tool";
+
+/** A row in the chat. Rows must not shrink: the list is a flex column, which would squash them to fit. */
+const ITEM = "shrink-0 text-[13px] leading-[1.55] wrap-anywhere whitespace-pre-wrap";
+const ITEM_KIND: Record<Item["kind"], string> = {
+  user: "max-w-[90%] self-end rounded-md border bg-popover px-[11px] py-[7px]",
+  assistant: "",
+  tool: "max-h-[7.5em] overflow-hidden border-l-2 pl-2.5 font-mono text-[11.5px] text-muted-foreground",
+  error: "rounded-md bg-destructive/20 px-[11px] py-[7px] text-destructive",
+  note: "text-xs text-faint",
+};
 
 const ACTIVITY: Record<Activity, { label: string; pattern: DotMatrixPattern }> = {
   thinking: { label: "Thinking", pattern: "ripple" },
@@ -143,9 +156,22 @@ function timeAgo(time: number): string {
 /** Renders the small part of Markdown that replies use: code blocks, `code` and **bold** */
 function renderMarkdown(text: string): ReactNode {
   return text.split(/```[^\n]*\n?/).map((part, index) => {
-    if (index % 2 === 1) return <pre key={index}>{part.replace(/\n$/, "")}</pre>;
+    if (index % 2 === 1)
+      return (
+        <pre
+          key={index}
+          className="my-1.5 overflow-x-auto rounded-sm border border-hairline bg-background px-2.5 py-2 font-mono text-xs whitespace-pre"
+        >{part.replace(/\n$/, "")}
+        </pre>
+      );
     const pieces = part.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/).map((piece, i) => {
-      if (piece.startsWith("`") && piece.length > 2) return <code key={i}>{piece.slice(1, -1)}</code>;
+      if (piece.startsWith("`") && piece.length > 2) {
+        return (
+          <code key={i} className="rounded-sm bg-background px-1 py-px text-xs">
+            {piece.slice(1, -1)}
+          </code>
+        );
+      }
       if (piece.startsWith("**") && piece.length > 4) return <strong key={i}>{piece.slice(2, -2)}</strong>;
       return <Fragment key={i}>{piece}</Fragment>;
     });
@@ -424,18 +450,23 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     [show, setWorking]
   );
 
-  const referenceChips = (list: CodeReference[], onRemove?: (index: number) => void) => (
-    <div className="agent-references">
+  const referenceChips = (list: CodeReference[], onRemove?: (index: number) => void, className?: string) => (
+    <div className={cn("flex flex-wrap gap-1", className)}>
       {list.map((reference, index) => (
-        <span key={index} className="agent-reference" title={reference.text}>
+        <span
+          key={index}
+          className="inline-flex max-w-full items-center gap-0.5 overflow-hidden rounded-sm bg-primary/12 px-1.5 py-px font-mono text-[11px] leading-[1.6] whitespace-nowrap text-primary"
+          title={reference.text}
+        >
           {referenceLabel(reference)}
           {onRemove && (
             <button
               type="button"
+              className="-mr-[3px] grid size-3.5 place-items-center rounded-sm hover:bg-primary/30"
               aria-label={`Remove ${referenceLabel(reference)}`}
               onClick={() => onRemove(index)}
             >
-              <Icon name="close" size={10} />
+              <X className="size-2.5" />
             </button>
           )}
         </span>
@@ -444,64 +475,84 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
   );
 
   return (
-    <div className="agent" hidden={!props.open}>
+    <div className="flex min-h-0 flex-1 flex-col" hidden={!props.open}>
       {props.open &&
         props.actions &&
         createPortal(
           <>
             {(chats.length > 0 || listOpen) && (
-              <button
-                className={`icon-button ${listOpen ? "is-active" : ""}`}
-                title="Chats in this folder"
-                aria-label="Chats in this folder"
-                aria-pressed={listOpen}
-                onClick={() => setListOpen((open) => !open)}
-              >
-                <Icon name="history" />
-              </button>
+              <Hint label="Chats in this folder">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn(listOpen && "text-primary hover:text-primary")}
+                  aria-label="Chats in this folder"
+                  aria-pressed={listOpen}
+                  onClick={() => setListOpen((open) => !open)}
+                >
+                  <History />
+                </Button>
+              </Hint>
             )}
             {(items.length > 0 || listOpen) && (
-              <button className="icon-button" title="New chat" aria-label="New chat" onClick={newChat}>
-                <Icon name="plus" />
-              </button>
+              <Hint label="New chat">
+                <Button variant="ghost" size="icon" aria-label="New chat" onClick={newChat}>
+                  <Plus />
+                </Button>
+              </Hint>
             )}
           </>,
           props.actions
         )}
 
       {listOpen && (
-        <div className="agent-chats">
-          {chats.length === 0 && <p className="agent-chats-empty">No saved chats in this folder.</p>}
+        <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
+          {chats.length === 0 && <p className="p-2 text-[13px] text-faint">No saved chats in this folder.</p>}
           {chats.map((chat) => (
-            <div key={chat.id} className={`agent-chat ${chat.id === chatId ? "is-current" : ""}`}>
-              <button className="agent-chat-open" onClick={() => openChat(chat.id)}>
-                <span className="agent-chat-title">{chat.title}</span>
-                <span className="agent-chat-time">{timeAgo(chat.updated)}</span>
-              </button>
+            <div
+              key={chat.id}
+              className="group flex items-center gap-0.5 rounded-sm pr-1 focus-within:bg-accent hover:bg-accent"
+            >
               <button
-                className="icon-button"
-                title="Delete chat"
-                aria-label={`Delete chat: ${chat.title}`}
-                onClick={() => deleteChat(chat)}
+                className="flex min-w-0 flex-1 flex-col gap-0.5 px-2 py-[7px] text-left"
+                onClick={() => openChat(chat.id)}
               >
-                <Icon name="close" size={12} />
+                <span className={cn("truncate text-[13px]", chat.id === chatId && "text-primary")}>{chat.title}</span>
+                <span className="text-[11px] text-faint">{timeAgo(chat.updated)}</span>
               </button>
+              <Hint label="Delete chat">
+                {/* Stays out of the way until its row is pointed at */}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                  aria-label={`Delete chat: ${chat.title}`}
+                  onClick={() => deleteChat(chat)}
+                >
+                  <X className="size-3" />
+                </Button>
+              </Hint>
             </div>
           ))}
         </div>
       )}
 
-      <div className="agent-messages" ref={listRef} hidden={listOpen}>
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3.5 select-text"
+        ref={listRef}
+        hidden={listOpen}
+      >
         {items.length === 0 && (
-          <div className="agent-empty">
-            <DotMatrix pattern="sparkle" size={7} />
+          <div className="my-auto space-y-2.5 text-[13px] leading-[1.55] text-muted-foreground">
+            <DotMatrix pattern="sparkle" size={7} scale="large" className="mb-1.5" />
             {isTauri ? (
               <>
-                <p>Ask Claude to write, change or explain a pattern. It can read the editor, play what it writes, and hear about errors.</p>
-                <p className="agent-dim">
-                  To ask about one part of a pattern, select it in the editor and press Ctrl+L.
+                <p>
+                  Ask Claude to write, change or explain a pattern. It can read the editor, play what it writes, and
+                  hear about errors.
                 </p>
-                <p className="agent-dim">
+                <p className="text-faint">To ask about one part of a pattern, select it in the editor and press Ctrl+L.</p>
+                <p className="text-faint">
                   {props.folder
                     ? `It can read and edit files in ${baseName(props.folder)}.`
                     : "Open a folder to let it read and edit your pattern files."}{" "}
@@ -513,20 +564,14 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
             )}
           </div>
         )}
-        {items.map((item) =>
-          item.kind === "assistant" ? (
-            <div key={item.id} className="agent-item agent-assistant">
-              {renderMarkdown(item.text)}
-            </div>
-          ) : (
-            <div key={item.id} className={`agent-item agent-${item.kind} ${item.failed ? "is-failed" : ""}`}>
-              {item.references && referenceChips(item.references)}
-              {item.text}
-            </div>
-          )
-        )}
+        {items.map((item) => (
+          <div key={item.id} className={cn(ITEM, ITEM_KIND[item.kind], item.failed && "border-warning")}>
+            {item.references && referenceChips(item.references, undefined, "mb-[5px]")}
+            {item.kind === "assistant" ? renderMarkdown(item.text) : item.text}
+          </div>
+        ))}
         {busy && (
-          <div className="agent-item agent-note agent-working" role="status">
+          <div className={cn(ITEM, ITEM_KIND.note, "flex items-center gap-[9px]")} role="status">
             <DotMatrix pattern={ACTIVITY[activity].pattern} />
             {ACTIVITY[activity].label}
           </div>
@@ -534,7 +579,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
       </div>
 
       <form
-        className="agent-input"
+        className="flex shrink-0 flex-col gap-2 border-t border-hairline p-2.5"
         onSubmit={(event) => {
           event.preventDefault();
           send();
@@ -542,9 +587,10 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
       >
         {references.length > 0 &&
           referenceChips(references, (index) => setReferences((prev) => prev.filter((_, i) => i !== index)))}
-        <div className="agent-input-row">
-          <textarea
+        <div className="flex items-end gap-2">
+          <Textarea
             ref={inputRef}
+            className="field-sizing-fixed min-h-0 flex-1 resize-none bg-background px-2.5 py-2 text-[13px] leading-[1.45] shadow-none focus-visible:border-primary/30 focus-visible:ring-0 md:text-[13px] dark:bg-background"
             value={draft}
             rows={3}
             placeholder="Ask for a pattern or a change"
@@ -557,25 +603,27 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
               }
             }}
           />
-          <div className="agent-input-buttons">
-            <button
-              type="button"
-              className="icon-button"
-              title="Point at the code selected in the editor (Ctrl+L)"
-              aria-label="Point at the code selected in the editor"
-              disabled={!isTauri}
-              onClick={addSelection}
-            >
-              <Icon name="selection" />
-            </button>
+          <div className="flex flex-col items-end gap-1.5">
+            <Hint label="Point at the code selected in the editor" shortcut="Ctrl+L">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Point at the code selected in the editor"
+                disabled={!isTauri}
+                onClick={addSelection}
+              >
+                <TextSelect />
+              </Button>
+            </Hint>
             {busy ? (
-              <button type="button" className="button" onClick={stop}>
+              <Button type="button" onClick={stop}>
                 Stop
-              </button>
+              </Button>
             ) : (
-              <button type="submit" className="button" disabled={!isTauri || !draft.trim()}>
+              <Button type="submit" disabled={!isTauri || !draft.trim()}>
                 Send
-              </button>
+              </Button>
             )}
           </div>
         </div>

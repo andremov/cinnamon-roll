@@ -1,0 +1,118 @@
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Syne:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* The app is dark whatever the editor theme is. Strudel adds and removes a
+   `dark` class on <html> as editor themes change, so `dark:` cannot follow it. */
+@custom-variant dark (&:where(*));
+
+/* Where the top bar is the window's title bar (see hooks/useTitleBar.ts) */
+@custom-variant titlebar (&:where([data-titlebar] *));
+@custom-variant titlebar-windows (&:where([data-titlebar="windows"] *));
+@custom-variant titlebar-mac (&:where([data-titlebar="mac"] *));
+@custom-variant maximized (&:where([data-maximized] *));
+
+/* Colours are set here directly, not through --background and --foreground as
+   shadcn does by default: Strudel's editor themes set those two on :root. */
+@theme {
+  --font-sans: "Syne", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
+
+  /* Surfaces, from the window background up to menus and hovered rows */
+  --color-background: #0a0a0f;
+  --color-panel: #111118;
+  --color-card: #16161e;
+  --color-popover: #1c1c26;
+  --color-secondary: #1c1c26;
+  --color-muted: #1c1c26;
+  --color-accent: #1c1c26;
+
+  /* Text, from brightest to dimmest */
+  --color-foreground: #e8e8f0;
+  --color-card-foreground: #e8e8f0;
+  --color-popover-foreground: #e8e8f0;
+  --color-secondary-foreground: #e8e8f0;
+  --color-accent-foreground: #e8e8f0;
+  --color-muted-foreground: #8888a0;
+  --color-faint: #555566;
+
+  /* The one brand colour, and the colours that carry meaning */
+  --color-primary: #00e5cc;
+  --color-primary-foreground: #0a0a0f;
+  --color-destructive: #ff4466;
+  --color-warning: #ffaa33;
+
+  --color-border: #2a2a3a;
+  --color-hairline: #1e1e2e;
+  --color-input: #2a2a3a;
+  --color-ring: #00e5cc;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --animate-dot: dot-lit var(--dot-duration) linear infinite;
+
+  @keyframes dot-lit {
+    0%,
+    55%,
+    100% {
+      opacity: 0.16;
+    }
+    15% {
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full overflow-hidden;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  button:not(:disabled) {
+    @apply cursor-pointer;
+  }
+
+  code {
+    @apply font-mono text-[0.92em] text-foreground;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-1 outline-primary/30;
+  }
+
+  ::-webkit-scrollbar {
+    @apply size-2.5;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-[5px] bg-border;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+}
+
+/* Strudel's editor builds its own elements, so they cannot carry classes */
+[data-pane="editor"] .cm-editor {
+  @apply min-h-full py-2;
+}
+
+[data-pane="editor"] .cm-editor.cm-focused {
+  @apply outline-none;
+}
+
+/* Lucide draws for 24px; at the 16px used here a lighter line reads better */
+.lucide {
+  stroke-width: 1.75;
+}

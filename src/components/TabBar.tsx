@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 import { isDirty, type OpenDocument } from "../hooks/useWorkspace";
-import { Icon } from "./Icon";
+import { Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 interface TabBarProps {
   documents: OpenDocument[];
@@ -16,20 +19,31 @@ export function TabBar({ documents, activeId, onActivate, onClose, onNew }: TabB
 
   // Keep the active tab in view when there are more tabs than fit
   useEffect(() => {
-    listRef.current?.querySelector(".tab.is-active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    listRef.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [activeId, documents.length]);
 
   return (
-    <div className="tabbar">
-      <div className="tabs" role="tablist" aria-label="Open patterns" ref={listRef}>
+    <div className="flex h-[34px] shrink-0 items-center gap-1 bg-panel pr-1.5">
+      <div
+        className="flex min-w-0 self-stretch overflow-x-auto [scrollbar-width:none]"
+        role="tablist"
+        aria-label="Open patterns"
+        ref={listRef}
+      >
         {documents.map((document) => {
           const active = document.id === activeId;
           const dirty = isDirty(document);
           return (
             <div
               key={document.id}
-              className={`tab ${active ? "is-active" : ""} ${dirty ? "is-dirty" : ""}`}
-              title={document.path ?? "Not saved to a file yet"}
+              data-active={active || undefined}
+              className={cn(
+                "group flex max-w-[220px] shrink-0 items-center border-r border-hairline pr-1.5",
+                // The open tab takes the editor's colour, so it reads as part of it
+                active
+                  ? "bg-[color:var(--background,var(--color-background))] text-foreground shadow-[inset_0_2px_0_var(--color-primary)]"
+                  : "text-faint hover:text-foreground"
+              )}
               onMouseDown={(event) => {
                 // Middle click closes, as it does in a browser
                 if (event.button === 1) event.preventDefault();
@@ -38,25 +52,46 @@ export function TabBar({ documents, activeId, onActivate, onClose, onNew }: TabB
                 if (event.button === 1) onClose(document.id);
               }}
             >
-              <button className="tab-name" role="tab" aria-selected={active} onClick={() => onActivate(document.id)}>
+              <button
+                className="min-w-0 self-stretch truncate pr-1.5 pl-3 font-mono text-xs focus-visible:-outline-offset-2"
+                role="tab"
+                aria-selected={active}
+                title={document.path ?? "Not saved to a file yet"}
+                onClick={() => onActivate(document.id)}
+              >
                 {document.name}
               </button>
-              <button
-                className="tab-close"
-                title={dirty ? "Unsaved changes. Close (Ctrl+W)" : "Close (Ctrl+W)"}
-                aria-label={`Close ${document.name}`}
-                onClick={() => onClose(document.id)}
-              >
-                <span className="tab-dirty" />
-                <Icon name="close" size={12} />
-              </button>
+              <Hint label={dirty ? "Unsaved changes. Close" : "Close"} shortcut="Ctrl+W">
+                {/* The X shows on the open tab and under the pointer. A tab with
+                    unsaved changes shows a dot in the same place until then. */}
+                <button
+                  className="group/close grid size-[18px] shrink-0 place-items-center rounded-sm text-muted-foreground *:[grid-area:1/1] hover:bg-accent hover:text-foreground"
+                  aria-label={`Close ${document.name}`}
+                  onClick={() => onClose(document.id)}
+                >
+                  <span
+                    className={cn(
+                      "size-[7px] rounded-full bg-warning",
+                      dirty ? "group-hover:invisible group-focus-visible/close:invisible" : "invisible"
+                    )}
+                  />
+                  <X
+                    className={cn(
+                      "size-3",
+                      !(active && !dirty) && "invisible group-hover:visible group-focus-visible/close:visible"
+                    )}
+                  />
+                </button>
+              </Hint>
             </div>
           );
         })}
       </div>
-      <button className="icon-button" title="New pattern (Ctrl+N)" aria-label="New pattern" onClick={onNew}>
-        <Icon name="plus" />
-      </button>
+      <Hint label="New pattern" shortcut="Ctrl+N">
+        <Button variant="ghost" size="icon" aria-label="New pattern" onClick={onNew}>
+          <Plus />
+        </Button>
+      </Hint>
     </div>
   );
 }

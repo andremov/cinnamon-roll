@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
 import {
   isTauri,
   listSampleFolders,
@@ -10,9 +11,29 @@ import {
   type SampleFolder,
 } from "../native";
 import { downloadPack, registerSampleFolder, SAMPLE_PACKS, type PackProgress } from "../strudel/samples";
+import { SettingsGroup, SettingsList, SettingsListItem, SettingsNote, SettingsText } from "./SettingsParts";
 
 interface PackState extends PackProgress {
   running: boolean;
+}
+
+// Pack downloads are kept outside the component, so one that is running
+// carries on, and still shows its progress, after the settings dialog has
+// been closed and opened again
+let packStates: Record<string, PackState> = {};
+const packAborts: Record<string, AbortController> = {};
+const packListeners = new Set<() => void>();
+
+function setPackState(packId: string, state: PackState) {
+  packStates = { ...packStates, [packId]: state };
+  packListeners.forEach((listener) => listener());
+}
+
+function subscribeToPacks(listener: () => void) {
+  packListeners.add(listener);
+  return () => {
+    packListeners.delete(listener);
+  };
 }
 
 function formatSize(bytes: number): string {
@@ -23,8 +44,7 @@ function formatSize(bytes: number): string {
 export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "error") => void }) {
   const [info, setInfo] = useState<LibraryInfo | null>(null);
   const [folders, setFolders] = useState<SampleFolder[]>([]);
-  const [packs, setPacks] = useState<Record<string, PackState>>({});
-  const aborts = useRef<Record<string, AbortController>>({});
+  const packs = useSyncExternalStore(subscribeToPacks, () => packStates);
 
   const refresh = useCallback(async () => {
     try {
@@ -41,23 +61,21 @@ export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "
   }, [refresh]);
 
   if (!isTauri) {
-    return <p className="settings-dim">The sample library needs the desktop app.</p>;
+    return <SettingsNote className="mt-0">The sample library needs the desktop app.</SettingsNote>;
   }
 
   const startDownload = async (packId: string) => {
     const pack = SAMPLE_PACKS.find((p) => p.id === packId)!;
     const abort = new AbortController();
-    aborts.current[packId] = abort;
-    const update = (progress: PackProgress, running: boolean) =>
-      setPacks((prev) => ({ ...prev, [packId]: { ...progress, running } }));
+    packAborts[packId] = abort;
     try {
-      update({ done: 0, total: 0, failed: 0 }, true);
-      const result = await downloadPack(pack, (progress) => update(progress, true), abort.signal);
-      update(result, false);
+      setPackState(packId, { done: 0, total: 0, failed: 0, running: true });
+      const result = await downloadPack(pack, (progress) => setPackState(packId, { ...progress, running: true }), abort.signal);
+      setPackState(packId, { ...result, running: false });
       const outcome = abort.signal.aborted ? "stopped" : "finished";
       log(`${pack.title}: download ${outcome}, ${result.done - result.failed} of ${result.total} files saved`);
     } catch (err) {
-      setPacks((prev) => ({ ...prev, [packId]: { done: 0, total: 0, failed: 0, running: false } }));
+      setPackState(packId, { done: 0, total: 0, failed: 0, running: false });
       log(`${pack.title}: ${err}`, "error");
     }
     refresh();
@@ -79,36 +97,30 @@ export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "
 
   return (
     <>
-      <section className="settings-group">
-        <h3>Library</h3>
-        <p className="settings-text">
-          Sounds are saved here the first time they play, and work offline afterwards.
-        </p>
+      <SettingsGroup title="Library">
+        <SettingsText>Sounds are saved here the first time they play, and work offline afterwards.</SettingsText>
         {info && (
-          <p className="settings-text">
+          <SettingsText>
             <code>{info.path}</code>
             <br />
             {info.files} files, {formatSize(info.bytes)}
-          </p>
+          </SettingsText>
         )}
-        <button className="button" onClick={() => revealSampleLibrary().catch((err) => log(String(err), "error"))}>
-          Show Folder
-        </button>
-      </section>
+        <Button onClick={() => revealSampleLibrary().catch((err) => log(String(err), "error"))}>Show Folder</Button>
+      </SettingsGroup>
 
-      <section className="settings-group">
-        <h3>Packs</h3>
-        <p className="settings-text">Download a whole pack to have every sound in it offline.</p>
-        <ul className="settings-list">
+      <SettingsGroup title="Packs">
+        <SettingsText>Download a whole pack to have every sound in it offline.</SettingsText>
+        <SettingsList>
           {SAMPLE_PACKS.map((pack) => {
             const state = packs[pack.id];
             return (
-              <li key={pack.id}>
+              <SettingsListItem key={pack.id}>
                 <div>
                   <strong>{pack.title}</strong>
-                  <span className="settings-dim"> {pack.description}</span>
+                  <span className="text-xs text-faint"> {pack.description}</span>
                   {state && state.total > 0 && (
-                    <div className="settings-dim">
+                    <div className="text-xs text-faint">
                       {state.done} / {state.total} files
                       {state.failed > 0 && `, ${state.failed} failed`}
                       {!state.running && state.done === state.total && ", complete"}
@@ -116,43 +128,34 @@ export function SamplesPanel({ log }: { log: (message: string, type?: "info" | "
                   )}
                 </div>
                 {state?.running ? (
-                  <button className="button" onClick={() => aborts.current[pack.id]?.abort()}>
-                    Stop
-                  </button>
+                  <Button onClick={() => packAborts[pack.id]?.abort()}>Stop</Button>
                 ) : (
-                  <button className="button" onClick={() => startDownload(pack.id)}>
-                    Download
-                  </button>
+                  <Button onClick={() => startDownload(pack.id)}>Download</Button>
                 )}
-              </li>
+              </SettingsListItem>
             );
           })}
-        </ul>
-      </section>
+        </SettingsList>
+      </SettingsGroup>
 
-      <section className="settings-group">
-        <h3>Your folders</h3>
-        <p className="settings-text">
+      <SettingsGroup title="Your folders">
+        <SettingsText>
           Each sub-folder becomes a sound, and its files are the variations: <code>kick/a.wav</code> plays as{" "}
           <code>s("kick")</code>.
-        </p>
-        <ul className="settings-list">
+        </SettingsText>
+        <SettingsList>
           {folders.map((folder) => (
-            <li key={folder.path}>
+            <SettingsListItem key={folder.path}>
               <div>
                 <code>{folder.path}</code>
-                <div className="settings-dim">{Object.keys(folder.sounds).length} sounds</div>
+                <div className="text-xs text-faint">{Object.keys(folder.sounds).length} sounds</div>
               </div>
-              <button className="button" onClick={() => dropFolder(folder.path)}>
-                Remove
-              </button>
-            </li>
+              <Button onClick={() => dropFolder(folder.path)}>Remove</Button>
+            </SettingsListItem>
           ))}
-        </ul>
-        <button className="button" onClick={addFolder}>
-          Add Folder...
-        </button>
-      </section>
+        </SettingsList>
+        <Button onClick={addFolder}>Add Folder...</Button>
+      </SettingsGroup>
     </>
   );
 }

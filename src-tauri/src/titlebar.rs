@@ -66,7 +66,7 @@ mod imp {
     use super::WindowControls;
 
     const SUBCLASS_ID: usize = 0x5354_5244;
-    /// `--bg-secondary` in tokens.css, as 0x00BBGGRR
+    /// `--color-panel` in src/styles/app.css, as 0x00BBGGRR
     const BAR_COLOR: COLORREF = COLORREF(0x0018_1111);
 
     pub fn install(hwnd: HWND) {

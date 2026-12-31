@@ -281,7 +281,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app">
+    <div className="grid h-full grid-rows-[46px_minmax(0,1fr)_26px]">
       <TopBar
         playing={playing}
         recording={recording}
@@ -297,7 +297,7 @@ export default function App() {
         onOpenMenu={openMenu}
       />
       <div
-        className="workbench"
+        className="flex min-h-0"
         style={
           {
             "--sidebar-width": `${sidebarSize.size}px`,
@@ -305,7 +305,7 @@ export default function App() {
           } as CSSProperties
         }
       >
-        <main className="main">
+        <main className="flex min-w-0 flex-1 flex-col">
           <TabBar
             documents={workspace.documents}
             activeId={workspace.activeDocument.id}
@@ -313,7 +313,7 @@ export default function App() {
             onClose={workspace.closeDocument}
             onNew={workspace.newFile}
           />
-          <div className="editor-pane">
+          <div className="min-h-0 flex-1">
             <Editor
               ref={editorRef}
               initialDocument={initialDocument}
