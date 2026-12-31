@@ -11,7 +11,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -95,6 +95,30 @@ fn claude_program() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("claude"))
 }
 
+fn hide_console(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    #[cfg(not(windows))]
+    let _ = command;
+}
+
+/// Whether the installed Claude Code can suggest the next message. Older ones
+/// refuse to start when given an option they do not know, so this asks first.
+fn can_suggest() -> bool {
+    static CAN_SUGGEST: OnceLock<bool> = OnceLock::new();
+    *CAN_SUGGEST.get_or_init(|| {
+        let mut command = Command::new(claude_program());
+        command.arg("--help").stdin(Stdio::null());
+        hide_console(&mut command);
+        command
+            .output()
+            .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).contains("--prompt-suggestions"))
+    })
+}
+
 /// A folder of the agent's own, for drafts on their way into the editor
 fn scratch_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|e| format!("No data directory: {e}"))?.join("agent");
@@ -132,6 +156,9 @@ fn spawn(app: &AppHandle, cwd: PathBuf, thread: String, store: Store) -> Result<
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if can_suggest() {
+        command.args(["--prompt-suggestions", "true"]);
+    }
     let mut session = store.session(&thread);
     if let Some(id) = &session {
         command.args(["--resume", id]);
@@ -148,11 +175,7 @@ fn spawn(app: &AppHandle, cwd: PathBuf, thread: String, store: Store) -> Result<
     if let Ok(file) = control::control_file(app) {
         command.env("STRUDEL_CONTROL_FILE", file);
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
+    hide_console(&mut command);
 
     let mut child = command
         .spawn()

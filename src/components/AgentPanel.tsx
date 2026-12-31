@@ -88,6 +88,13 @@ const ACTIVITY: Record<Activity, { label: string; pattern: DotMatrixPattern }> =
 const ITEM_KINDS = ["user", "assistant", "tool", "error", "note"];
 const MAX_TOOL_ERROR_LENGTH = 400;
 const MAX_TITLE_LENGTH = 60;
+/** Messages offered in a chat that has none yet */
+const STARTERS = [
+  "Write a drum beat I can build on",
+  "Add a bassline to this pattern",
+  "Explain how this pattern works",
+  "Make this pattern more varied",
+];
 /** How Claude Code reports that it no longer has the session a chat resumes from */
 const SESSION_LOST = "resume_target_not_found";
 
@@ -195,6 +202,8 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
   const [draft, setDraft] = useState("");
   /** Code attached to the message being written */
   const [references, setReferences] = useState<CodeReference[]>([]);
+  /** What the person might ask next, as guessed by Claude Code after a turn */
+  const [suggestion, setSuggestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState<Activity>("thinking");
   // Events and saves need the chat as it is now, not as it was last rendered
@@ -226,7 +235,10 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
   const setWorking = useCallback((working: boolean) => {
     busyRef.current = working;
     setBusy(working);
-    if (working) setActivity("thinking");
+    if (working) {
+      setActivity("thinking");
+      setSuggestion("");
+    }
   }, []);
 
   /** Puts a chat on show */
@@ -235,6 +247,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     itemsRef.current = next;
     setChatId(id);
     setItems(next);
+    setSuggestion("");
   }, []);
 
   /** Writes the chat on show to disk, once it has a message in it */
@@ -310,6 +323,9 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
         }
         save();
         propsRef.current.onTurnEnd();
+      } else if (event.type === "prompt_suggestion") {
+        // Comes a moment after the turn, when the next message may already be sent
+        if (!busyRef.current && typeof event.suggestion === "string") setSuggestion(event.suggestion.trim());
       }
     };
 
@@ -391,6 +407,12 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
   }, []);
 
   useImperativeHandle(ref, () => ({ addSelection }), [addSelection]);
+
+  /** Puts a suggested message in the input, to send as it is or change first */
+  const takeSuggestion = (text: string) => {
+    setDraft(text);
+    inputRef.current?.focus();
+  };
 
   const send = useCallback(async () => {
     const text = draft.trim();
@@ -486,6 +508,19 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     </div>
   );
 
+  const suggestionButton = (text: string, shortcut?: string) => (
+    <button
+      key={text}
+      type="button"
+      className="flex max-w-full items-center gap-2 rounded-md border px-2.5 py-1 text-left text-[13px] leading-[1.45] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      onClick={() => takeSuggestion(text)}
+    >
+      <span className="min-w-0 wrap-anywhere">{text}</span>
+      {shortcut && <kbd className="shrink-0 font-sans text-[11px] text-faint">{shortcut}</kbd>}
+    </button>
+  );
+  const suggestionShown = suggestion !== "" && !busy && !draft && !listOpen;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col" hidden={!props.open}>
       {props.open &&
@@ -573,6 +608,9 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
                     : "Open a folder to let it read and edit your pattern files."}{" "}
                   It runs through Claude Code with the account signed in on this computer.
                 </p>
+                <div className="flex flex-col items-start gap-1.5 pt-1">
+                  {STARTERS.map((text) => suggestionButton(text))}
+                </div>
               </>
             ) : (
               <p>The assistant is only available in the desktop app.</p>
@@ -600,6 +638,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
           send();
         }}
       >
+        {suggestionShown && <div className="pb-1.5">{suggestionButton(suggestion, "Tab")}</div>}
         {/* One box holds the attached code, the message and the buttons */}
         <div
           className={cn(
@@ -635,6 +674,9 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 send();
+              } else if (event.key === "Tab" && !event.shiftKey && suggestionShown) {
+                event.preventDefault();
+                takeSuggestion(suggestion);
               }
             }}
           />
