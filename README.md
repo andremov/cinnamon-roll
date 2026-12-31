@@ -47,7 +47,7 @@ npm run tauri:dev
 
 ## Release
 
-Windows only for now. This repo is private, so installers go to `andremov/app-releases`, a public repo shared by all the apps. Installed copies read `strudel-desktop/latest.json` there each time they start.
+Windows only for now. Installers go to `andremov/app-releases`, a repo shared by all the apps. Installed copies read `strudel-desktop/latest.json` there each time they start.
 
 1. `npm run set-version 0.2.0`, then commit.
 2. `git tag v0.2.0`, then push the commit and the tag. The Release workflow builds and signs the installer and leaves it as a draft in `app-releases`, tagged `strudel-desktop-v0.2.0`.
