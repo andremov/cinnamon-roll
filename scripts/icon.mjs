@@ -10,6 +10,7 @@ const TILT = 0.6;
 /** Thickness of the slices the roll is stacked from */
 const SLICE = 1;
 const POINTS = 900;
+const OVERLAP = 24;
 
 /** Points along a spiral from the middle outwards: [x, y, distance from the middle] */
 function spiral(startRadius, endRadius, turns, endAngle) {
@@ -38,38 +39,53 @@ function roll({ x, y, radius, height, rise, turns, dough, gap, endAngle }) {
   const dot = ([px, py], colour, width) =>
     `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${width / 2}" fill="${colour}"/>`;
 
+  /** A strip of the sloping top surface, each point at its own height */
+  const surface = (points, heightOf, colour, width) => {
+    const edge = (side) =>
+      points.map(([px, py, r], i) => {
+        const [ax, ay] = points[Math.max(i - 1, 0)];
+        const [bx, by] = points[Math.min(i + 1, points.length - 1)];
+        const scale = (side * width) / 2 / Math.hypot(bx - ax, by - ay);
+        const sx = x + px - (by - ay) * scale;
+        const sy = y + height + (py + (bx - ax) * scale) * TILT - heightOf(r);
+        return `${sx.toFixed(2)} ${sy.toFixed(2)}`;
+      });
+    return points.length < 2 ? "" : `<path d="M${[...edge(1), ...edge(-1).reverse()].join("L")}Z" fill="${colour}"/>`;
+  };
+
   const shadow = Math.min(radius, 205);
   let out = `<ellipse cx="${x + 14}" cy="${y + height + 10}" rx="${shadow}" ry="${shadow * TILT}" fill="#8f2c08" opacity=".45"/>`;
   // Stacked from the bottom up, so higher slices cover lower ones. Each slice
-  // holds the part of the swirl that is at least that tall, and where the
-  // swirl stops growing its top surface is drawn.
-  for (let z = 0; z <= height + rise; z += SLICE) {
-    const tall = layers.filter((p) => heightAt(p[2]) >= z);
-    if (!tall.length) break;
-    const isEnd = tall.length === layers.length;
-    const next = layers.filter((p) => heightAt(p[2]) >= z + SLICE).length;
-    const cinnamon = filling.filter((p) => fillingHeightAt(p[2]) >= z);
-    out += at(
-      z,
-      line(cinnamon, "#6b2a0e", gap + 6) +
-        (cinnamon.length === filling.length ? dot(cinnamon.at(-1), "#6b2a0e", gap) : "") +
-        // Only what carries on upwards, so no dark edge shows beside the top surface
-        line(layers.slice(0, next), "url(#side)", dough) +
-        dot(tall[0], "url(#side)", dough) +
-        (isEnd ? dot(tall.at(-1), "url(#side)", dough) : "")
-    );
-    if (next === tall.length) continue;
-    // The overlap keeps hairlines from showing between the pieces
-    const top = tall.slice(Math.max(0, next - 24));
-    out += at(
-      z,
-      (isEnd ? dot(tall.at(-1), "#f6d39a", dough) : "") +
-        (next === 0 ? dot(tall[0], "#f6d39a", dough) : "") +
-        line(top, "#f6d39a", dough) +
-        (isEnd ? dot(tall.at(-1), "#ffe8c0", dough * 0.56) : "") +
-        (next === 0 ? dot(tall[0], "#ffe8c0", dough * 0.56) : "") +
-        line(top, "#ffe8c0", dough * 0.56)
-    );
+  // holds the part of the swirl that is taller than it, and the surface of
+  // what ends there. The overlaps keep hairlines from showing between pieces.
+  for (let z = 0; z <= height + rise + SLICE; z += SLICE) {
+    const above = (points, heightOf) => points.filter((p) => heightOf(p[2]) >= z).length;
+    const cinnamon = above(filling, fillingHeightAt);
+    const cinnamonBelow = filling.filter((p) => fillingHeightAt(p[2]) >= z - SLICE).length;
+    const tall = above(layers, heightAt);
+    const tallBelow = layers.filter((p) => heightAt(p[2]) >= z - SLICE).length;
+
+    out += at(z, line(filling.slice(0, cinnamon), "#6b2a0e", gap - 2));
+    if (cinnamon < cinnamonBelow) {
+      out += surface(filling.slice(Math.max(0, cinnamon - OVERLAP), cinnamonBelow), fillingHeightAt, "#6b2a0e", gap);
+    }
+    if (tall) {
+      const whole = tall === layers.length;
+      out += at(
+        z,
+        line(layers.slice(0, tall), "url(#side)", dough) +
+          dot(layers[0], "url(#side)", dough) +
+          (whole ? dot(layers.at(-1), "url(#side)", dough) : "")
+      );
+    }
+    if (tall < tallBelow) {
+      const top = layers.slice(Math.max(0, tall - OVERLAP), tallBelow);
+      for (const [colour, width] of [["#f6d39a", dough], ["#ffe8c0", dough * 0.56]]) {
+        if (tallBelow === layers.length) out += at(height, dot(layers.at(-1), colour, width));
+        if (tall === 0) out += at(heightAt(layers[0][2]), dot(layers[0], colour, width));
+        out += surface(top, heightAt, colour, width);
+      }
+    }
   }
   return out;
 }
