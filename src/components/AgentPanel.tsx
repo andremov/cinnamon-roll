@@ -130,9 +130,20 @@ let nextItemId = 0;
 
 const newChatId = (): string => crypto.randomUUID();
 
+/** The site a web address is on, such as "example.com" */
+function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
 /** One line describing a tool call, such as "strudel play" or "Edit beat.strudel" */
 function describeTool(name: string, input: Record<string, unknown>): string {
   if (typeof input.command === "string") return input.command.trim();
+  if (name === "WebSearch" && typeof input.query === "string") return `${name} ${input.query.trim()}`;
+  if (name === "WebFetch" && typeof input.url === "string") return `${name} ${siteOf(input.url)}`;
   const target = input.file_path ?? input.pattern ?? input.path;
   return typeof target === "string" ? `${name} ${baseName(target)}` : name;
 }

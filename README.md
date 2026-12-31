@@ -38,7 +38,7 @@ The app listens on a random localhost port and requires a token. Both are writte
 
 The Assistant tab of the sidebar (Ctrl+Shift+A) is a chat with Claude. It runs [Claude Code](https://claude.com/claude-code) as a child process, using the account already signed in on the computer, so Claude Code must be installed.
 
-The assistant works in the open folder. It can read and edit files there, and it drives the app with the `strudel` command above: it reads the editor, puts code into it, plays it and reads back any error. Claude Code refuses other programs and files outside the folder. There are no approval prompts; edits to files in the open folder go through without asking.
+The assistant works in the open folder. It can read and edit files there, and it drives the app with the `strudel` command above: it reads the editor, puts code into it, plays it and reads back any error. It can also search the web and read pages, to look up things like a song's chords and tempo. Claude Code refuses other programs and files outside the folder. There are no approval prompts; edits to files in the open folder go through without asking.
 
 Each message takes along the open pattern, its code, the tempo and its last error. A turn works on the tab it was sent from, even if you switch to another one. If you edit the code while the assistant works, its change is refused until it has read yours.
 

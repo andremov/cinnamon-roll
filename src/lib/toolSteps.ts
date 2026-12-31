@@ -42,6 +42,14 @@ function describe(call: string): [done: string, failed: string] {
         ];
     }
   }
+  if (name === "WebSearch") {
+    const query = rest.join(" ");
+    return [query ? `Searched the web for "${query}"` : "Searched the web", "Could not search the web"];
+  }
+  if (name === "WebFetch") {
+    const site = rest.join(" ") || "a web page";
+    return [`Read ${site}`, `Could not read ${site}`];
+  }
   const target = fileIn(rest.join(" "));
   if (target === DRAFT) {
     if (name === "Read") return ["Read its draft", "Could not read its draft"];
