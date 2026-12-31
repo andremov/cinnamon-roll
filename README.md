@@ -43,12 +43,26 @@ npm install
 npm run tauri:dev
 ```
 
-`npm run tauri:build` produces an installer.
+`npm run tauri:build` produces an installer in `src-tauri/target/release/bundle/nsis`.
+
+## Release
+
+Windows only for now. This repo is private, so installers go to `andremov/app-releases`, a public repo shared by all the apps. Installed copies read `strudel-desktop/latest.json` there each time they start.
+
+1. `npm run set-version 0.2.0`, then commit.
+2. `git tag v0.2.0`, then push the commit and the tag. The Release workflow builds and signs the installer and leaves it as a draft in `app-releases`, tagged `strudel-desktop-v0.2.0`.
+3. Try the draft's installer, then publish it. A workflow in `app-releases` updates `latest.json`, and installed copies offer the update from then on.
+
+The workflow needs two repository secrets:
+
+- `TAURI_SIGNING_PRIVATE_KEY` signs updates. Its public half is in `tauri.conf.json`. Without the private key, installed copies cannot be updated any more, so keep a backup.
+- `RELEASES_TOKEN` is a fine-grained GitHub token with read and write access to Contents on `app-releases` only.
 
 ## Layout
 
 - `src/components/` holds the UI: the top bar with playback, the tabs of open patterns, the editor, the console, the settings dialog, and the sidebar on the right that switches between the file tree and the assistant. The sidebar and the console can be dragged to resize; `src/hooks/useResizable.tsx` remembers their sizes.
 - `src/strudel/` holds the Strudel setup, the sample library, OSC and the recorder.
+- `src/updates.ts` checks for new versions and installs them.
 - `src/native.ts` wraps the Rust commands in `src-tauri/src/lib.rs`.
 - `src-tauri/src/control.rs` is the local server behind the command-line tool, whose source is `src-tauri/src/bin/strudel.rs`. `src/hooks/useControl.ts` answers its requests in the window.
 - `src-tauri/src/agent.rs` runs Claude Code for the assistant; `src/components/AgentPanel.tsx` is the chat.

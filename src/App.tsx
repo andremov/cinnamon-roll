@@ -15,6 +15,7 @@ import { useTitleBar } from "./hooks/useTitleBar";
 import { useResizable } from "./hooks/useResizable";
 import { isTauri, pickRecordingPath, writeRecording } from "./native";
 import { startRecording, type Recording } from "./strudel/recorder";
+import { checkForUpdate, installUpdate } from "./updates";
 import { initAudio, listSounds } from "./strudel/setup";
 
 const DEFAULT_CODE = `// Welcome to Strudel Desktop
@@ -176,6 +177,23 @@ export default function App() {
       log(`Recording failed: ${err}`, "error");
     }
   }, [log]);
+
+  useEffect(() => {
+    // A development build would be offered the released version over itself
+    if (!import.meta.env.DEV) checkForUpdate({ quiet: true });
+  }, []);
+  const { saveAllBeforeClosing } = workspace;
+  const startUpdate = useCallback(
+    () =>
+      installUpdate(async () => {
+        if (recordingRef.current) {
+          log("Stop the recording before installing the update", "error");
+          return false;
+        }
+        return saveAllBeforeClosing("Installing the update closes the app.");
+      }),
+    [log, saveAllBeforeClosing]
+  );
 
   // Commands from the `strudel` command-line tool
   const logsRef = useRef(logs);
@@ -362,11 +380,13 @@ export default function App() {
         consoleOpen={consoleOpen}
         folder={workspace.root}
         onToggleConsole={toggleConsole}
+        onInstallUpdate={startUpdate}
       />
       <SettingsDialog
         open={settingsOpen}
         onClose={closeSettings}
         onEditorSettingsChange={(settings) => editorRef.current?.updateSettings(settings)}
+        onInstallUpdate={startUpdate}
         log={log}
       />
     </div>

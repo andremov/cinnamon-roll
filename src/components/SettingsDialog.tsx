@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { getVersion } from "@tauri-apps/api/app";
 import { codemirrorSettings, themes } from "@strudel/codemirror";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { APP_THEMES, editorSettingsFor, getAppTheme, setAppTheme, type AppTheme } from "../theme";
+import { isTauri } from "../native";
+import { checkForUpdate, useUpdateState } from "../updates";
 import { getAudioDeviceName, listAudioDevices, listMidiOutputs, setAudioDevice } from "../strudel/setup";
 import { SamplesPanel } from "./SamplesPanel";
 import {
@@ -33,10 +36,11 @@ interface SettingsDialogProps {
   open: boolean;
   onClose: () => void;
   onEditorSettingsChange: (settings: Partial<EditorSettings>) => void;
+  onInstallUpdate: () => void;
   log: Log;
 }
 
-const SECTIONS = ["Audio", "Samples", "MIDI and OSC", "Appearance"] as const;
+const SECTIONS = ["Audio", "Samples", "MIDI and OSC", "Appearance", "Updates"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const MIN_FONT_SIZE = 10;
@@ -242,9 +246,52 @@ function AppearanceSettings({ onChange }: { onChange: (settings: Partial<EditorS
   );
 }
 
+function UpdateSettings({ onInstall }: { onInstall: () => void }) {
+  const update = useUpdateState();
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    if (isTauri) getVersion().then(setVersion);
+  }, []);
+
+  if (!isTauri) return <SettingsNote className="mt-0">Updates need the desktop app.</SettingsNote>;
+
+  const found = update.status === "available" || update.status === "ready";
+  return (
+    <SettingsGroup title={`Strudel Desktop ${version}`}>
+      <div aria-live="polite">
+        {update.status === "idle" && <SettingsText>The app looks for a new version each time it starts.</SettingsText>}
+        {update.status === "checking" && <SettingsText>Checking for updates...</SettingsText>}
+        {update.status === "current" && <SettingsText>This is the latest version.</SettingsText>}
+        {update.status === "downloading" && (
+          <SettingsText>
+            Downloading version {update.version}
+            {update.percent !== null && `, ${update.percent}%`}
+          </SettingsText>
+        )}
+        {update.status === "installing" && <SettingsText>Installing version {update.version}...</SettingsText>}
+        {found && (
+          <SettingsText>Version {update.version} is available. Installing it closes the app and opens it again.</SettingsText>
+        )}
+        {update.status === "error" && <SettingsText>{update.message}</SettingsText>}
+      </div>
+      {found ? (
+        <Button onClick={onInstall}>Install and Restart</Button>
+      ) : (
+        <Button
+          disabled={update.status === "checking" || update.status === "downloading" || update.status === "installing"}
+          onClick={() => checkForUpdate()}
+        >
+          Check for Updates
+        </Button>
+      )}
+    </SettingsGroup>
+  );
+}
+
 // Everything that is set up once and then left alone: audio output, the
-// sample library, MIDI and OSC, and how the app and its editor look
-export function SettingsDialog({ open, onClose, onEditorSettingsChange, log }: SettingsDialogProps) {
+// sample library, MIDI and OSC, how the app and its editor look, and updates
+export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstallUpdate, log }: SettingsDialogProps) {
   const [section, setSection] = useState<Section>("Audio");
 
   return (
@@ -289,6 +336,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, log }: S
             {section === "Samples" && <SamplesPanel log={log} />}
             {section === "MIDI and OSC" && <ConnectionSettings log={log} />}
             {section === "Appearance" && <AppearanceSettings onChange={onEditorSettingsChange} />}
+            {section === "Updates" && <UpdateSettings onInstall={onInstallUpdate} />}
           </div>
         </div>
       </DialogContent>

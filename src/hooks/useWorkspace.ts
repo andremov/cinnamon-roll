@@ -333,6 +333,32 @@ export function useWorkspace(options: WorkspaceOptions) {
     }
   }, [saveAs, saveCurrent]);
 
+  /**
+   * Offers to save every unsaved pattern before the app closes for `reason`.
+   * Returns false if the user backs out or something could not be saved.
+   */
+  const saveAllBeforeClosing = useCallback(
+    async (reason: string) => {
+      const unsaved = tabsRef.current.documents.filter(isDirty);
+      if (unsaved.length === 0) return true;
+      const names = unsaved.map((document) => document.name).join(", ");
+      const agreed = await ask(`${reason}\n\nNot saved yet: ${names}`, {
+        title: "Save your patterns first?",
+        kind: "warning",
+        okLabel: "Save and Continue",
+        cancelLabel: "Not Now",
+      });
+      if (!agreed) return false;
+      for (const { id } of unsaved) {
+        // Shown so it is clear which pattern a save dialog is about
+        activate(id);
+        await save();
+      }
+      return !tabsRef.current.documents.some(isDirty);
+    },
+    [activate, save]
+  );
+
   return {
     root,
     entries,
@@ -353,5 +379,6 @@ export function useWorkspace(options: WorkspaceOptions) {
     newFile,
     save,
     saveAs,
+    saveAllBeforeClosing,
   };
 }

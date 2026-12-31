@@ -11,7 +11,9 @@
     "tauri": "tauri",
     "cli": "cargo build --manifest-path src-tauri/Cargo.toml --bin strudel",
     "tauri:dev": "npm run cli && tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "release:build": "tauri build --config src-tauri/tauri.release.conf.json",
+    "set-version": "node scripts/set-version.mjs"
   },
   "dependencies": {
     "@codemirror/lang-javascript": "^6.2.2",
@@ -27,8 +29,9 @@
     "@strudel/tonal": "^1.3.0",
     "@strudel/transpiler": "^1.3.0",
     "@strudel/webaudio": "^1.4.0",
-    "@tauri-apps/api": "^2",
+    "@tauri-apps/api": "~2.10.0",
     "@tauri-apps/plugin-dialog": "^2.3.0",
+    "@tauri-apps/plugin-updater": "~2.10.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "codemirror": "^6.0.1",
@@ -41,7 +44,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@tauri-apps/cli": "^2",
+    "@tauri-apps/cli": "~2.10.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

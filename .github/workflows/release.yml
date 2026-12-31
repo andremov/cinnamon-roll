@@ -1,0 +1,62 @@
+# Pushing a version tag builds the Windows installer and leaves it as a draft
+# release in app-releases, the public repo all the apps share. Publishing the
+# draft makes that repo point installed copies at it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  RELEASES_REPO: andremov/app-releases
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the app's version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Build and sign
+        run: npm run release:build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+
+      - run: node scripts/collect-release.mjs
+
+      - name: Create the draft release
+        run: |
+          gh release create "strudel-desktop-$GITHUB_REF_NAME" release/* \
+            --repo "$RELEASES_REPO" \
+            --title "Strudel Desktop $GITHUB_REF_NAME" \
+            --notes "Windows installer for Strudel Desktop $GITHUB_REF_NAME." \
+            --draft
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
