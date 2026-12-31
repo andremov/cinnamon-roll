@@ -125,6 +125,25 @@ export function useWorkspace(options: WorkspaceOptions) {
     [currentPath, confirmDiscard, show]
   );
 
+  /** Opens a file without asking about unsaved edits. Throws if it cannot be read. */
+  const forceOpen = useCallback(
+    async (path: string) => {
+      show(path, await readText(path));
+      optionsRef.current.log(`Opened ${baseName(path)}`);
+    },
+    [show]
+  );
+
+  /** Saves to the open file and returns its path. Throws instead of prompting. */
+  const saveCurrent = useCallback(async () => {
+    if (!currentPath) throw new Error("The editor holds an untitled pattern, so there is no file to save to");
+    const code = optionsRef.current.getCode();
+    await writeText(currentPath, code);
+    setSavedCode(code);
+    optionsRef.current.log(`Saved ${baseName(currentPath)}`);
+    return currentPath;
+  }, [currentPath]);
+
   const openFile = useCallback(async () => {
     if (!(await confirmDiscard())) return;
     const opened = await openFileDialog();
@@ -172,6 +191,8 @@ export function useWorkspace(options: WorkspaceOptions) {
     refresh,
     toggleDir,
     openPath,
+    forceOpen,
+    saveCurrent,
     openFile,
     newFile,
     save,

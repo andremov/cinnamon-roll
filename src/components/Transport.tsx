@@ -6,11 +6,13 @@ interface TransportProps {
   fileName: string;
   dirty: boolean;
   panelOpen: boolean;
+  agentOpen: boolean;
   onPlay: () => void;
   onStop: () => void;
   onToggleRecording: () => void;
   onBpmChange: (bpm: number) => void;
   onTogglePanel: () => void;
+  onToggleAgent: () => void;
 }
 
 // The thin bar above the editor
@@ -63,6 +65,13 @@ export function Transport(props: TransportProps) {
           onClick={props.onTogglePanel}
         >
           ▤
+        </button>
+        <button
+          className={`transport-button ${props.agentOpen ? "is-active" : ""}`}
+          title="Toggle assistant (Ctrl+Shift+A)"
+          onClick={props.onToggleAgent}
+        >
+          ✦
         </button>
       </div>
     </div>

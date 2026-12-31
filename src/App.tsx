@@ -5,11 +5,13 @@ import { Transport } from "./components/Transport";
 import { Console, type LogEntry } from "./components/Console";
 import { SamplesPanel } from "./components/SamplesPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { AgentPanel } from "./components/AgentPanel";
 import { useWorkspace } from "./hooks/useWorkspace";
+import { useControl } from "./hooks/useControl";
 import { useMenus } from "./hooks/useMenus";
 import { baseName, isTauri, pickRecordingPath, writeRecording } from "./native";
 import { startRecording, type Recording } from "./strudel/recorder";
-import { initAudio } from "./strudel/setup";
+import { initAudio, listSounds } from "./strudel/setup";
 
 const DEFAULT_CODE = `// Welcome to Strudel Desktop
 // Press Ctrl+Enter to play, Ctrl+. to stop
@@ -21,6 +23,7 @@ stack(
 )._punchcard()`;
 
 const MAX_LOG_ENTRIES = 300;
+const AGENT_OPEN_KEY = "strudel-desktop.agentOpen";
 const TABS = ["Console", "Samples", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -31,6 +34,7 @@ export default function App() {
   const recordingRef = useRef<Recording | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [agentOpen, setAgentOpen] = useState(() => localStorage.getItem(AGENT_OPEN_KEY) === "1");
   const [tab, setTab] = useState<Tab>("Console");
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [code, setCode] = useState(DEFAULT_CODE);
@@ -114,6 +118,61 @@ export default function App() {
 
   const toggleSidebar = useCallback(() => setSidebarOpen((open) => !open), []);
   const togglePanel = useCallback(() => setPanelOpen((open) => !open), []);
+  const toggleAgent = useCallback(
+    () =>
+      setAgentOpen((open) => {
+        localStorage.setItem(AGENT_OPEN_KEY, open ? "0" : "1");
+        return !open;
+      }),
+    []
+  );
+
+  // Commands from the `strudel` command-line tool
+  const logsRef = useRef(logs);
+  logsRef.current = logs;
+  useControl({
+    status: () => {
+      const editor = editorRef.current;
+      return {
+        file: workspace.currentPath,
+        dirty: editor ? editor.getCode() !== workspace.savedCode : false,
+        workspace: workspace.root,
+        playing,
+        cpm: Math.round((editor?.getCps() ?? 0.5) * 6000) / 100,
+        cycle: playing && editor ? Math.max(0, Math.floor(editor.now())) : 0,
+      };
+    },
+    code: () => ({ code: editorRef.current?.getCode() ?? "" }),
+    "set-code": (args) => {
+      if (typeof args.code !== "string") throw new Error("Missing code");
+      editorRef.current?.setCode(args.code);
+      return {};
+    },
+    play: async (args) => {
+      const editor = editorRef.current;
+      if (!editor) throw new Error("The editor is not ready");
+      if (typeof args.code === "string") editor.setCode(args.code);
+      const error = await editor.evaluateChecked();
+      if (error) throw new Error(error);
+      return {};
+    },
+    stop: () => {
+      stop();
+      return {};
+    },
+    logs: (args) => {
+      const count = typeof args.count === "number" ? args.count : 30;
+      const recent = count > 0 ? logsRef.current.slice(-count) : [];
+      return { lines: recent.map((entry) => (entry.type === "info" ? entry.message : `[${entry.type}] ${entry.message}`)) };
+    },
+    open: async (args) => {
+      if (typeof args.path !== "string") throw new Error("Missing path");
+      await workspace.forceOpen(args.path);
+      return { file: args.path };
+    },
+    save: async () => ({ file: await workspace.saveCurrent() }),
+    sounds: (args) => ({ sounds: listSounds(typeof args.filter === "string" ? args.filter : "") }),
+  });
 
   useMenus({
     newFile: workspace.newFile,
@@ -128,6 +187,7 @@ export default function App() {
     toggleRecording,
     toggleSidebar,
     togglePanel,
+    toggleAgent,
   });
 
   // Ctrl+S is handled here because the editor has no save command. The other
@@ -173,11 +233,13 @@ export default function App() {
           fileName={workspace.currentPath ? baseName(workspace.currentPath) : "Untitled"}
           dirty={dirty}
           panelOpen={panelOpen}
+          agentOpen={agentOpen}
           onPlay={play}
           onStop={stop}
           onToggleRecording={toggleRecording}
           onBpmChange={(next) => editorRef.current?.setCps(next / 60 / 4)}
           onTogglePanel={togglePanel}
+          onToggleAgent={toggleAgent}
         />
         <div className="editor-pane">
           <Editor ref={editorRef} initialCode={DEFAULT_CODE} onCodeChange={setCode} onPlayingChange={setPlaying} />
@@ -210,6 +272,8 @@ export default function App() {
           </div>
         )}
       </main>
+      {/* Stays mounted while hidden so the conversation is kept */}
+      <AgentPanel open={agentOpen} folder={workspace.root} onClose={toggleAgent} onTurnEnd={workspace.refresh} />
     </div>
   );
 }

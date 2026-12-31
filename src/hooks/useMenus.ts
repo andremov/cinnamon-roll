@@ -15,6 +15,7 @@ export interface MenuActions {
   toggleRecording: () => void;
   toggleSidebar: () => void;
   togglePanel: () => void;
+  toggleAgent: () => void;
 }
 
 type Item = MenuItemOptions | PredefinedMenuItemOptions;
@@ -80,6 +81,12 @@ export function useMenus(actions: MenuActions) {
           items: [
             { id: "toggle-sidebar", text: "Toggle Sidebar", accelerator: "CmdOrCtrl+B", action: run("toggleSidebar") },
             { id: "toggle-panel", text: "Toggle Panel", accelerator: "CmdOrCtrl+J", action: run("togglePanel") },
+            {
+              id: "toggle-agent",
+              text: "Toggle Assistant",
+              accelerator: "CmdOrCtrl+Shift+A",
+              action: run("toggleAgent"),
+            },
           ],
         },
       ],
@@ -111,6 +118,8 @@ export function useMenus(actions: MenuActions) {
           { id: "ctx-open-folder", text: "Open Folder...", action: run("openFolder") },
           { id: "ctx-refresh", text: "Refresh", action: run("refresh") },
         ];
+      } else if (target.closest("textarea, input")) {
+        items = CLIPBOARD;
       } else {
         items = [{ item: "Copy" }];
       }

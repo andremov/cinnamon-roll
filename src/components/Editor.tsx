@@ -8,6 +8,8 @@ export interface EditorHandle {
   getCode(): string;
   setCode(code: string): void;
   evaluate(): void;
+  /** Evaluates and resolves with the error message, or null if the code ran */
+  evaluateChecked(): Promise<string | null>;
   stop(): void;
   /** Cycles per second of the running scheduler */
   getCps(): number;
@@ -99,6 +101,13 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       getCode: () => mirrorRef.current?.code ?? "",
       setCode: (code) => mirrorRef.current?.setCode(code),
       evaluate: () => mirrorRef.current?.evaluate(),
+      evaluateChecked: async () => {
+        const mirror = mirrorRef.current;
+        if (!mirror) return "The editor is not ready";
+        await mirror.evaluate();
+        const error = mirror.repl.state.evalError;
+        return error ? String(error.message ?? error) : null;
+      },
       stop: () => mirrorRef.current?.stop(),
       getCps: () => mirrorRef.current?.repl.scheduler.cps ?? 0.5,
       setCps: (cps) => mirrorRef.current?.repl.setCps(cps),

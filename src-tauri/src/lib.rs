@@ -19,6 +19,9 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+mod agent;
+mod control;
+
 const PATTERN_EXTENSIONS: [&str; 3] = ["strudel", "js", "mjs"];
 const AUDIO_EXTENSIONS: [&str; 7] = ["wav", "mp3", "ogg", "flac", "aif", "aiff", "m4a"];
 const SKIPPED_DIRS: [&str; 5] = ["node_modules", "target", "dist", "build", "__pycache__"];
@@ -520,6 +523,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .manage(control::Control::default())
+        .manage(agent::Agent::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let settings = load_settings(&handle);
@@ -531,6 +536,10 @@ pub fn run() {
                 allow_asset_dir(&handle, folder);
             }
             *app.state::<AppState>().settings.lock().unwrap() = settings;
+            // The app still works without the command-line tool
+            if let Err(e) = control::start(handle.clone()) {
+                eprintln!("{e}");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -551,7 +560,20 @@ pub fn run() {
             pick_recording_path,
             write_recording,
             send_osc,
+            control::control_reply,
+            agent::agent_send,
+            agent::agent_stop,
+            agent::agent_reset,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Do not leave Claude Code running, or a control file pointing at a dead port
+                app.state::<agent::Agent>().kill();
+                if let Ok(file) = control::control_file(app) {
+                    let _ = fs::remove_file(file);
+                }
+            }
+        });
 }

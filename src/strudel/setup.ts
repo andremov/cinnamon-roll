@@ -72,3 +72,11 @@ export async function listMidiOutputs(): Promise<string[]> {
   await midi.enableWebMidi();
   return midi.WebMidi.outputs.map((output: { name: string }) => output.name);
 }
+
+/** Names usable with s("..."), optionally only those containing `filter` */
+export function listSounds(filter = ""): string[] {
+  const needle = filter.toLowerCase();
+  return Object.keys(webaudio.soundMap.get())
+    .filter((name) => name.toLowerCase().includes(needle))
+    .sort();
+}

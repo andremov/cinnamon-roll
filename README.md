@@ -10,6 +10,32 @@ A desktop editor for [Strudel](https://strudel.cc) live-coding patterns, built w
 - **Talks to other gear.** `.midi()` sends MIDI, and `.osc()` sends OSC over UDP directly, with no bridge program.
 - **Records.** The record button captures the master output to a WAV file.
 
+## Command line
+
+`strudel` controls the running app. It is built for scripts and coding agents: plain text out, and a non-zero exit when the app reports an error.
+
+```
+strudel status              what is open, whether it is playing, tempo
+strudel code                print the code in the editor
+strudel set-code <file|->   replace the editor contents (- reads stdin)
+strudel play [file|-]       evaluate and play; prints the error if the code fails
+strudel stop
+strudel logs [count]        recent console lines
+strudel open <path>         load a file from the open folder
+strudel save                write the editor back to the open file
+strudel sounds [filter]     list sound names
+```
+
+`npm run cli` builds it to `src-tauri/target/debug/strudel`. Add that folder to your `PATH` to use it from a terminal or from an agent such as Claude Code. The installer does not include it yet.
+
+The app listens on a random localhost port and requires a token. Both are written to `control.json` in the app's config folder when it starts and removed when it quits.
+
+## Assistant
+
+The ✦ button (Ctrl+Shift+A) opens a chat with Claude. It runs [Claude Code](https://claude.com/claude-code) as a child process, using the account already signed in on the computer, so Claude Code must be installed.
+
+The assistant works in the open folder. It can read and edit files there, and it drives the app with the `strudel` command above: it reads the editor, puts code into it, plays it and reads back any error. Claude Code refuses other programs and files outside the folder. There are no approval prompts; edits to files in the open folder go through without asking.
+
 ## Develop
 
 ```
@@ -24,6 +50,8 @@ npm run tauri:dev
 - `src/components/` holds the UI: editor, file tree, transport and the bottom panel.
 - `src/strudel/` holds the Strudel setup, the sample library, OSC and the recorder.
 - `src/native.ts` wraps the Rust commands in `src-tauri/src/lib.rs`.
+- `src-tauri/src/control.rs` is the local server behind the command-line tool, whose source is `src-tauri/src/bin/strudel.rs`. `src/hooks/useControl.ts` answers its requests in the window.
+- `src-tauri/src/agent.rs` runs Claude Code for the assistant; `src/components/AgentPanel.tsx` is the chat.
 
 Pattern code is arbitrary JavaScript, so the Rust side only reads and writes inside the open folder or at a path picked in a native dialog.
 
