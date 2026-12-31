@@ -258,7 +258,7 @@ function UpdateSettings({ onInstall }: { onInstall: () => void }) {
 
   const found = update.status === "available" || update.status === "ready";
   return (
-    <SettingsGroup title={`Strudel Desktop ${version}`}>
+    <SettingsGroup title={`Cinnamon Roll ${version}`}>
       <div aria-live="polite">
         {update.status === "idle" && <SettingsText>The app looks for a new version each time it starts.</SettingsText>}
         {update.status === "checking" && <SettingsText>Checking for updates...</SettingsText>}

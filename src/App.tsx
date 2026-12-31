@@ -9,6 +9,7 @@ import { Console, type LogEntry } from "./components/Console";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel, type AgentPanelHandle, type CodeReference } from "./components/AgentPanel";
 import { isDirty, useWorkspace } from "./hooks/useWorkspace";
+import { UnsavedDialog } from "./components/UnsavedDialog";
 import { useControl } from "./hooks/useControl";
 import { menuInTopBar, useMenus } from "./hooks/useMenus";
 import { useTitleBar } from "./hooks/useTitleBar";
@@ -18,7 +19,7 @@ import { startRecording, type Recording } from "./strudel/recorder";
 import { checkForUpdate, installUpdate } from "./updates";
 import { initAudio, listSounds } from "./strudel/setup";
 
-const DEFAULT_CODE = `// Welcome to Strudel Desktop
+const DEFAULT_CODE = `// Welcome to Cinnamon Roll
 // Press Ctrl+Enter to play, Ctrl+. to stop
 
 stack(
@@ -388,6 +389,10 @@ export default function App() {
         onEditorSettingsChange={(settings) => editorRef.current?.updateSettings(settings)}
         onInstallUpdate={startUpdate}
         log={log}
+      />
+      <UnsavedDialog
+        names={workspace.documents.filter(isDirty).map(({ name }) => name)}
+        onSaveAll={workspace.saveAll}
       />
     </div>
   );

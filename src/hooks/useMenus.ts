@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu, type MenuItemOptions, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
-import { baseName, isTauri, isWindows } from "../native";
+import { baseName, closeWindow, isTauri, isWindows } from "../native";
 
 export interface MenuActions {
   newFile: () => void;
@@ -83,7 +83,8 @@ export function useMenus(actions: MenuActions) {
             SEPARATOR,
             { id: "settings", text: "Settings...", accelerator: "CmdOrCtrl+,", action: run("openSettings") },
             SEPARATOR,
-            { item: "Quit" },
+            // The system's own Quit item exits without asking about unsaved edits
+            { id: "quit", text: "Quit", accelerator: "CmdOrCtrl+Q", action: () => closeWindow() },
           ],
         },
         { text: "Edit", items: [...CLIPBOARD, SEPARATOR, askAboutSelection] },

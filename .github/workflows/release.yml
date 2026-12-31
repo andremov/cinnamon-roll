@@ -51,8 +51,8 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" release/* \
             --verify-tag \
-            --title "Strudel Desktop $GITHUB_REF_NAME" \
-            --notes "Windows installer for Strudel Desktop $GITHUB_REF_NAME." \
+            --title "Cinnamon Roll $GITHUB_REF_NAME" \
+            --notes "Windows installer for Cinnamon Roll $GITHUB_REF_NAME." \
             --draft
         env:
           GH_TOKEN: ${{ github.token }}

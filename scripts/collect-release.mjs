@@ -4,7 +4,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const REPO = "andremov/strudel-desktop-app";
+const REPO = "andremov/cinnamon-roll";
 const BUNDLE = "src-tauri/target/release/bundle/nsis";
 const OUT = "release";
 
@@ -14,7 +14,7 @@ if (!installer) throw new Error(`No installer for ${version} in ${BUNDLE}`);
 const signature = readFileSync(join(BUNDLE, `${installer}.sig`), "utf8").trim();
 
 // GitHub changes spaces in file names, which would break the link below
-const name = `Strudel-Desktop_${version}_x64-setup.exe`;
+const name = `Cinnamon-Roll_${version}_x64-setup.exe`;
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
 copyFileSync(join(BUNDLE, installer), join(OUT, name));

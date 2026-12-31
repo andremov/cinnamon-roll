@@ -1,6 +1,8 @@
-# Strudel Desktop
+# Cinnamon Roll
 
-A desktop editor for [Strudel](https://strudel.cc) live-coding patterns, built with Tauri 2, React and Strudel's own editor component.
+<img src="src-tauri/icons/128x128@2x.png" width="128" alt="">
+
+An unofficial desktop editor for [Strudel](https://strudel.cc) live-coding patterns, built with Tauri 2, React and Strudel's own editor component. It was called Strudel Desktop until version 0.2.1.
 
 ## What it does
 
@@ -26,7 +28,7 @@ strudel save                write the editor back to the open file
 strudel sounds [filter]     list sound names
 ```
 
-`npm run cli` builds it to `src-tauri/target/debug/strudel`. Add that folder to your `PATH` to use it from a terminal or from an agent such as Claude Code. The installer puts it next to the app, in `%LOCALAPPDATA%\Strudel Desktop`.
+`npm run cli` builds it to `src-tauri/target/debug/strudel`. Add that folder to your `PATH` to use it from a terminal or from an agent such as Claude Code. The installer puts it next to the app, in `%LOCALAPPDATA%\Cinnamon Roll`.
 
 The app listens on a random localhost port and requires a token. Both are written to `control.json` in the app's config folder when it starts and removed when it quits.
 
@@ -54,6 +56,8 @@ Windows only for now. Installed copies check this repo's latest release each tim
 3. Try the draft's installer, then publish it. Installed copies offer the update from then on.
 
 The `TAURI_SIGNING_PRIVATE_KEY` repository secret signs updates. Its public half is in `tauri.conf.json`. Without the private key, installed copies cannot be updated any more, so keep a backup.
+
+`node scripts/icon.mjs <folder>` draws the app icon as SVG, with a simpler version for 32 pixels and under. The files in `src-tauri/icons` are rendered from those.
 
 ## Layout
 

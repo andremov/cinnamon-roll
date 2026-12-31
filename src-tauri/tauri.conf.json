@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Strudel Desktop",
+  "productName": "Cinnamon Roll",
   "version": "../package.json",
   "identifier": "com.strudel-desktop.app",
   "build": {
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Strudel Desktop",
+        "title": "Cinnamon Roll",
         "width": 1400,
         "height": 900,
         "minWidth": 900,
@@ -49,7 +49,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUyNUNGNEQ2MDRDRjgxRjEKUldUeGdjOEUxdlJjNHVxSytINmM4OE9pczhaU3Nld2c0cTlkbzdxTXgyMFpqUkZ3T0hENUpGWkkK",
       "endpoints": [
-        "https://github.com/andremov/strudel-desktop-app/releases/latest/download/latest.json"
+        "https://github.com/andremov/cinnamon-roll/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

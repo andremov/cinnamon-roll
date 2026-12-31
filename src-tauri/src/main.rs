@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    strudel_desktop_app_lib::run()
+    cinnamon_roll_lib::run()
 }

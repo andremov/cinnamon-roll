@@ -1,10 +1,10 @@
 [package]
-name = "strudel-desktop-app"
-version = "0.2.0"
-description = "A Tauri App"
+name = "cinnamon-roll"
+version = "0.2.1"
+description = "A desktop editor for Strudel live-coding patterns"
 authors = ["you"]
 edition = "2021"
-default-run = "strudel-desktop-app"
+default-run = "cinnamon-roll"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -12,7 +12,7 @@ default-run = "strudel-desktop-app"
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "strudel_desktop_app_lib"
+name = "cinnamon_roll_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

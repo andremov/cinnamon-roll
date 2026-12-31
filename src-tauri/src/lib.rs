@@ -1,4 +1,4 @@
-//! Native side of Strudel Desktop.
+//! Native side of Cinnamon Roll.
 //!
 //! Pattern code is arbitrary JavaScript and can call any command here, so no
 //! command takes a free-form path on trust. Files are only readable or
@@ -20,6 +20,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 mod agent;
+mod closing;
 mod control;
 mod threads;
 mod titlebar;
@@ -528,6 +529,8 @@ pub fn run() {
         .manage(AppState::default())
         .manage(control::Control::default())
         .manage(agent::Agent::default())
+        .manage(closing::Closing::default())
+        .on_window_event(closing::on_window_event)
         .setup(|app| {
             let handle = app.handle().clone();
             let settings = load_settings(&handle);
@@ -571,6 +574,10 @@ pub fn run() {
             titlebar::window_controls,
             titlebar::set_title_bar_theme,
             control::control_reply,
+            closing::set_unsaved,
+            closing::close_prompt_shown,
+            closing::close_window,
+            closing::discard_and_close,
             agent::agent_send,
             agent::agent_stop,
             agent::agent_threads,

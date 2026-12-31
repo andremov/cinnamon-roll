@@ -32,7 +32,7 @@ const TOOLS: &str = "Read,Edit,Write,Glob,Grep,Bash,PowerShell";
 /// every path.
 const ALLOWED_TOOLS: &str = "Bash(strudel),Bash(strudel *),PowerShell(strudel),PowerShell(strudel *)";
 
-const SYSTEM_PROMPT: &str = r#"You are the assistant inside Strudel Desktop, a desktop editor for Strudel live-coding music patterns (the JavaScript port of TidalCycles). The person is a musician working in this app right now, and you help them write, fix, explain and play patterns.
+const SYSTEM_PROMPT: &str = r#"You are the assistant inside Cinnamon Roll, a desktop editor for Strudel live-coding music patterns (the JavaScript port of TidalCycles). The person is a musician working in this app right now, and you help them write, fix, explain and play patterns.
 
 Your working directory is the folder they have open. Pattern files end in .strudel or .js.
 

@@ -74,6 +74,14 @@ export const windowControls = () => invoke<WindowControls>("window_controls");
 export const setTitleBarTheme = (color: number, dark: boolean) =>
   invoke<void>("set_title_bar_theme", { color, dark });
 
+/** Tells the native side whether closing the window would lose edits */
+export const setUnsaved = (unsaved: boolean) => invoke<void>("set_unsaved", { unsaved });
+/** Answers the `confirm-close` event, to show that the window is responding */
+export const closePromptShown = () => invoke<void>("close_prompt_shown");
+/** Closes the window as its close button does, asking first if there are unsaved edits */
+export const closeWindow = () => invoke<void>("close_window");
+export const discardAndClose = () => invoke<void>("discard_and_close");
+
 // Command-line tool and assistant
 export const controlReply = (id: number, result: unknown) => invoke<void>("control_reply", { id, result });
 

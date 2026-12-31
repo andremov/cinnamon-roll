@@ -333,6 +333,17 @@ export function useWorkspace(options: WorkspaceOptions) {
     }
   }, [saveAs, saveCurrent]);
 
+  /** Saves every unsaved pattern. Returns false if one was cancelled or could not be saved. */
+  const saveAll = useCallback(async () => {
+    for (const { id } of tabsRef.current.documents.filter(isDirty)) {
+      // Shown so it is clear which pattern a save dialog is about
+      activate(id);
+      await save();
+      if (tabsRef.current.documents.some((document) => document.id === id && isDirty(document))) return false;
+    }
+    return true;
+  }, [activate, save]);
+
   /**
    * Offers to save every unsaved pattern before the app closes for `reason`.
    * Returns false if the user backs out or something could not be saved.
@@ -348,15 +359,9 @@ export function useWorkspace(options: WorkspaceOptions) {
         okLabel: "Save and Continue",
         cancelLabel: "Not Now",
       });
-      if (!agreed) return false;
-      for (const { id } of unsaved) {
-        // Shown so it is clear which pattern a save dialog is about
-        activate(id);
-        await save();
-      }
-      return !tabsRef.current.documents.some(isDirty);
+      return agreed && saveAll();
     },
-    [activate, save]
+    [saveAll]
   );
 
   return {
@@ -379,6 +384,7 @@ export function useWorkspace(options: WorkspaceOptions) {
     newFile,
     save,
     saveAs,
+    saveAll,
     saveAllBeforeClosing,
   };
 }

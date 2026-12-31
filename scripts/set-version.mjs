@@ -19,5 +19,5 @@ replace("package.json", /("version": ")[^"]+(")/);
 replace("package-lock.json", /("version": ")[^"]+(")/);
 replace("package-lock.json", /("packages": \{\s*"": \{\s*"name": "[^"]+",\s*"version": ")[^"]+(")/);
 replace("src-tauri/Cargo.toml", /(\[package\][^[]*?\nversion = ")[^"]+(")/);
-replace("src-tauri/Cargo.lock", /(name = "strudel-desktop-app"\r?\nversion = ")[^"]+(")/);
+replace("src-tauri/Cargo.lock", /(name = "cinnamon-roll"\r?\nversion = ")[^"]+(")/);
 console.log(`Version set to ${version}`);

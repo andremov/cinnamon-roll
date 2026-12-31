@@ -1,4 +1,4 @@
-//! `strudel`: controls a running Strudel Desktop window from the command line.
+//! `strudel`: controls a running Cinnamon Roll window from the command line.
 //! Made for scripts and coding agents: plain text out, non-zero exit on failure.
 
 use std::io::{Read, Write};
@@ -9,9 +9,11 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+/// The app was first called Strudel Desktop. Its id stays, since it names the
+/// folders holding people's settings and samples.
 const APP_ID: &str = "com.strudel-desktop.app";
 
-const HELP: &str = "strudel - control a running Strudel Desktop window
+const HELP: &str = "strudel - control a running Cinnamon Roll window
 
 USAGE
   strudel <command> [arguments]
@@ -57,7 +59,7 @@ fn control_file() -> Option<PathBuf> {
 
 /// Sends one command and returns the HTTP status and parsed body
 fn request(command: &str, args: Value) -> Result<(u16, Value), String> {
-    const NOT_RUNNING: &str = "Strudel Desktop is not running. Start the app and try again.";
+    const NOT_RUNNING: &str = "Cinnamon Roll is not running. Start the app and try again.";
 
     let file = control_file().ok_or("Could not work out where the app keeps control.json")?;
     let info: Value = std::fs::read_to_string(&file)
