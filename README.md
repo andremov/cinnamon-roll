@@ -57,7 +57,7 @@ Windows only for now. Installed copies check this repo's latest release each tim
 
 The `TAURI_SIGNING_PRIVATE_KEY` repository secret signs updates. Its public half is in `tauri.conf.json`. Without the private key, installed copies cannot be updated any more, so keep a backup.
 
-`node scripts/icon.mjs <folder>` draws the app icon as SVG, with a simpler version for 32 pixels and under. The files in `src-tauri/icons` are rendered from those.
+`python scripts/icon.py` renders the app icon into `src-tauri/icons`, with a simpler version for 32 pixels and under. It needs numpy and Pillow.
 
 ## Layout
 
