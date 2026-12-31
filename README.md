@@ -26,7 +26,7 @@ strudel save                write the editor back to the open file
 strudel sounds [filter]     list sound names
 ```
 
-`npm run cli` builds it to `src-tauri/target/debug/strudel`. Add that folder to your `PATH` to use it from a terminal or from an agent such as Claude Code. The installer does not include it yet.
+`npm run cli` builds it to `src-tauri/target/debug/strudel`. Add that folder to your `PATH` to use it from a terminal or from an agent such as Claude Code. The installer puts it next to the app, in `%LOCALAPPDATA%\Strudel Desktop`.
 
 The app listens on a random localhost port and requires a token. Both are written to `control.json` in the app's config folder when it starts and removed when it quits.
 
