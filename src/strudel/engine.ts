@@ -3,6 +3,10 @@ import * as miniModule from "@strudel/mini";
 import * as tonalModule from "@strudel/tonal";
 import * as webaudioModule from "@strudel/webaudio";
 import { transpiler } from "@strudel/transpiler";
+import { installSampleCache } from "./sampleCache";
+
+// Must run before Strudel fetches anything so every sample request is cached
+installSampleCache();
 
 const {
   webaudioOutput,
@@ -34,7 +38,7 @@ export interface Hap {
   whole: { begin: number; end: number } | null;
   part: { begin: number; end: number };
   value: Record<string, any>;
-  context: { locations?: Array<{ start: { column: number; line: number; offset: number }; end: { column: number; line: number; offset: number } }> };
+  context: { locations?: Array<{ start: number | { offset: number }; end: number | { offset: number } }> };
   hasOnset: () => boolean;
 }
 
