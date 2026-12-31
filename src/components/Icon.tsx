@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 export type IconName =
   | "menu"
-  | "sidebar"
+  | "sidebar-right"
   | "play"
   | "stop"
   | "record"
@@ -19,10 +19,10 @@ export type IconName =
 
 const SHAPES: Record<IconName, ReactNode> = {
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
-  sidebar: (
+  "sidebar-right": (
     <>
       <rect x="2" y="3" width="12" height="10" rx="1.5" />
-      <path d="M6 3v10" />
+      <path d="M10 3v10" />
     </>
   ),
   play: <path d="M4.5 2.8v10.4L13 8z" fill="currentColor" stroke="none" />,

@@ -1,99 +1,45 @@
-import { baseName, isTauri, type DirEntry } from "../native";
-import { Icon } from "./Icon";
+import { useState, type ReactNode } from "react";
+
+export const SIDEBAR_TABS = ["files", "assistant"] as const;
+export type SidebarTab = (typeof SIDEBAR_TABS)[number];
+
+const TAB_NAMES: Record<SidebarTab, string> = { files: "Files", assistant: "Assistant" };
 
 interface SidebarProps {
-  root: string | null;
-  entries: Record<string, DirEntry[]>;
-  expanded: Set<string>;
-  currentPath: string | null;
-  onOpenFolder: () => void;
-  onNewFile: () => void;
-  onRefresh: () => void;
-  onToggleDir: (path: string) => void;
-  onOpenPath: (path: string) => void;
+  open: boolean;
+  tab: SidebarTab;
+  onTabChange: (tab: SidebarTab) => void;
+  /**
+   * Renders both views. Each one puts its own buttons in the header by
+   * rendering them into `actions` while it is the view on show.
+   */
+  children: (actions: HTMLElement | null) => ReactNode;
 }
 
-// The file tree of the open folder
-export function Sidebar(props: SidebarProps) {
-  const { root, entries } = props;
-
-  const renderDir = (path: string, depth: number) => {
-    const list = entries[path];
-    if (!list) return <div className="tree-note" style={{ paddingLeft: 12 + depth * 14 }}>Loading...</div>;
-    if (list.length === 0 && depth === 0) return <div className="tree-note">No patterns in this folder yet</div>;
-    return list.map((entry) => {
-      const indent = { paddingLeft: 12 + depth * 14 };
-      if (entry.is_dir) {
-        const open = props.expanded.has(entry.path);
-        return (
-          <div key={entry.path}>
-            <button className="tree-row" style={indent} onClick={() => props.onToggleDir(entry.path)}>
-              <span className="tree-icon">
-                <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
-              </span>
-              <span className="tree-name">{entry.name}</span>
-            </button>
-            {open && renderDir(entry.path, depth + 1)}
-          </div>
-        );
-      }
-      return (
-        <button
-          key={entry.path}
-          className={`tree-row tree-file ${entry.path === props.currentPath ? "tree-current" : ""}`}
-          style={indent}
-          data-file-path={entry.path}
-          title={entry.path}
-          onClick={() => props.onOpenPath(entry.path)}
-        >
-          <span className="tree-icon">
-            <Icon name="pattern" size={12} />
-          </span>
-          <span className="tree-name">{entry.name}</span>
-        </button>
-      );
-    });
-  };
+// The pane on the right, which switches between the file tree and the
+// assistant. It stays mounted while hidden so the conversation is kept.
+export function Sidebar({ open, tab, onTabChange, children }: SidebarProps) {
+  const [actions, setActions] = useState<HTMLElement | null>(null);
 
   return (
-    <aside className="sidebar">
-      <header className="pane-header">
-        <h2 className="pane-title" title={root ?? undefined}>
-          {root ? baseName(root) : "Files"}
-        </h2>
-        <button className="icon-button" title="New pattern (Ctrl+N)" aria-label="New pattern" onClick={props.onNewFile}>
-          <Icon name="plus" />
-        </button>
-        {root && (
-          <>
-            <button className="icon-button" title="Refresh" aria-label="Refresh" onClick={props.onRefresh}>
-              <Icon name="refresh" />
-            </button>
+    <aside className="sidebar" hidden={!open}>
+      <header className="pane-header sidebar-header">
+        <div className="sidebar-tabs" role="tablist" aria-label="Sidebar">
+          {SIDEBAR_TABS.map((name) => (
             <button
-              className="icon-button"
-              title="Open another folder (Ctrl+Shift+O)"
-              aria-label="Open another folder"
-              onClick={props.onOpenFolder}
+              key={name}
+              className={`sidebar-tab ${name === tab ? "is-active" : ""}`}
+              role="tab"
+              aria-selected={name === tab}
+              onClick={() => onTabChange(name)}
             >
-              <Icon name="folder" />
+              {TAB_NAMES[name]}
             </button>
-          </>
-        )}
+          ))}
+        </div>
+        <div className="sidebar-actions" ref={setActions} />
       </header>
-      <div className="sidebar-tree">
-        {root ? (
-          renderDir(root, 0)
-        ) : (
-          <div className="sidebar-empty">
-            <p>{isTauri ? "Open a folder to see your patterns here." : "Folders need the desktop app."}</p>
-            {isTauri && (
-              <button className="button" onClick={props.onOpenFolder}>
-                Open Folder...
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      {children(actions)}
     </aside>
   );
 }

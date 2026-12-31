@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Editor, type EditorHandle } from "./components/Editor";
-import { Sidebar } from "./components/Sidebar";
+import { FileTree } from "./components/FileTree";
+import { Sidebar, SIDEBAR_TABS, type SidebarTab } from "./components/Sidebar";
+import { TabBar } from "./components/TabBar";
 import { TopBar } from "./components/TopBar";
 import { StatusBar } from "./components/StatusBar";
 import { Console, type LogEntry } from "./components/Console";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel } from "./components/AgentPanel";
-import { useWorkspace } from "./hooks/useWorkspace";
+import { isDirty, useWorkspace } from "./hooks/useWorkspace";
 import { useControl } from "./hooks/useControl";
 import { menuInTopBar, useMenus } from "./hooks/useMenus";
 import { useTitleBar } from "./hooks/useTitleBar";
 import { useResizable } from "./hooks/useResizable";
-import { baseName, isTauri, pickRecordingPath, writeRecording } from "./native";
+import { isTauri, pickRecordingPath, writeRecording } from "./native";
 import { startRecording, type Recording } from "./strudel/recorder";
 import { initAudio, listSounds } from "./strudel/setup";
 
@@ -25,6 +27,7 @@ stack(
 )._punchcard()`;
 
 const MAX_LOG_ENTRIES = 300;
+const SIDEBAR_TAB_KEY = "strudel-desktop.sidebarTab";
 
 /** Whether a pane is showing, remembered between launches */
 function usePaneOpen(name: string, initial: boolean) {
@@ -51,14 +54,18 @@ export default function App() {
   const recordingRef = useRef<Recording | null>(null);
   const [sidebarOpen, toggleSidebar] = usePaneOpen("sidebar", true);
   const [consoleOpen, toggleConsole] = usePaneOpen("console", true);
-  const [agentOpen, toggleAgent] = usePaneOpen("agent", false);
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>(() => {
+    const stored = localStorage.getItem(SIDEBAR_TAB_KEY) as SidebarTab;
+    return SIDEBAR_TABS.includes(stored) ? stored : "files";
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const sidebarSize = useResizable({
-    storageKey: "strudel-desktop.sidebarWidth",
-    initial: 232,
-    min: 160,
-    max: 480,
+    storageKey: "strudel-desktop.sidePaneWidth",
+    initial: 340,
+    min: 240,
+    max: 720,
     axis: "x",
+    inverted: true,
   });
   const consoleSize = useResizable({
     storageKey: "strudel-desktop.consoleHeight",
@@ -68,16 +75,7 @@ export default function App() {
     axis: "y",
     inverted: true,
   });
-  const agentSize = useResizable({
-    storageKey: "strudel-desktop.agentWidth",
-    initial: 380,
-    min: 280,
-    max: 720,
-    axis: "x",
-    inverted: true,
-  });
   const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [code, setCode] = useState(DEFAULT_CODE);
   const [playing, setPlaying] = useState(false);
   const [recording, setRecording] = useState(false);
   const [bpm, setBpm] = useState(120);
@@ -100,10 +98,24 @@ export default function App() {
 
   const workspace = useWorkspace({
     blankCode: DEFAULT_CODE,
-    getCode: () => editorRef.current?.getCode() ?? DEFAULT_CODE,
-    setCode: (next) => editorRef.current?.setCode(next),
+    showDocument: (id, code) => editorRef.current?.showDocument(id, code),
+    closeDocument: (id) => editorRef.current?.closeDocument(id),
     log,
   });
+  // The editor is created once, on the document that is open at launch
+  const [initialDocument] = useState(workspace.activeDocument);
+
+  const showSidebarTab = useCallback((tab: SidebarTab) => {
+    setSidebarTab(tab);
+    localStorage.setItem(SIDEBAR_TAB_KEY, tab);
+  }, []);
+  /** Opens the sidebar on a view, or closes it if that view is already showing */
+  const toggleSidebarTab = (tab: SidebarTab) => {
+    if (!sidebarOpen || sidebarTab !== tab) showSidebarTab(tab);
+    if (!sidebarOpen || sidebarTab === tab) toggleSidebar();
+  };
+  const toggleFiles = () => toggleSidebarTab("files");
+  const toggleAgent = () => toggleSidebarTab("assistant");
 
   // Tempo comes from the scheduler, since code can change it
   useEffect(() => {
@@ -160,8 +172,8 @@ export default function App() {
     status: () => {
       const editor = editorRef.current;
       return {
-        file: workspace.currentPath,
-        dirty: editor ? editor.getCode() !== workspace.savedCode : false,
+        file: workspace.activeDocument.path,
+        dirty: isDirty(workspace.activeDocument),
         workspace: workspace.root,
         playing,
         cpm: Math.round((editor?.getCps() ?? 0.5) * 6000) / 100,
@@ -214,7 +226,9 @@ export default function App() {
     toggleRecording,
     toggleSidebar,
     togglePanel: toggleConsole,
+    toggleFiles,
     toggleAgent,
+    closeTab: workspace.closeActive,
     openSettings,
   });
 
@@ -228,6 +242,7 @@ export default function App() {
       ? {}
       : {
           n: workspace.newFile,
+          w: workspace.closeActive,
           o: workspace.openFile,
           "shift+o": workspace.openFolder,
           "shift+s": workspace.saveAs,
@@ -235,6 +250,7 @@ export default function App() {
           "shift+r": toggleRecording,
           b: toggleSidebar,
           j: toggleConsole,
+          "shift+e": toggleFiles,
           "shift+a": toggleAgent,
         }),
   };
@@ -250,26 +266,19 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const dirty = code !== workspace.savedCode;
-
   return (
     <div className="app">
       <TopBar
         playing={playing}
         recording={recording}
         bpm={bpm}
-        fileName={workspace.currentPath ? baseName(workspace.currentPath) : "Untitled"}
-        filePath={workspace.currentPath}
-        dirty={dirty}
         sidebarOpen={sidebarOpen}
-        agentOpen={agentOpen}
         getPosition={getPosition}
         onPlay={play}
         onStop={stop}
         onToggleRecording={toggleRecording}
         onBpmChange={(next) => editorRef.current?.setCps(next / 60 / 4)}
         onToggleSidebar={toggleSidebar}
-        onToggleAgent={toggleAgent}
         onOpenSettings={openSettings}
         onOpenMenu={openMenu}
       />
@@ -279,29 +288,24 @@ export default function App() {
           {
             "--sidebar-width": `${sidebarSize.size}px`,
             "--console-height": `${consoleSize.size}px`,
-            "--agent-width": `${agentSize.size}px`,
           } as CSSProperties
         }
       >
-        {sidebarOpen && (
-          <>
-            <Sidebar
-              root={workspace.root}
-              entries={workspace.entries}
-              expanded={workspace.expanded}
-              currentPath={workspace.currentPath}
-              onOpenFolder={workspace.openFolder}
-              onNewFile={workspace.newFile}
-              onRefresh={workspace.refresh}
-              onToggleDir={workspace.toggleDir}
-              onOpenPath={workspace.openPath}
-            />
-            {sidebarSize.handle}
-          </>
-        )}
         <main className="main">
+          <TabBar
+            documents={workspace.documents}
+            activeId={workspace.activeDocument.id}
+            onActivate={workspace.activate}
+            onClose={workspace.closeDocument}
+            onNew={workspace.newFile}
+          />
           <div className="editor-pane">
-            <Editor ref={editorRef} initialCode={DEFAULT_CODE} onCodeChange={setCode} onPlayingChange={setPlaying} />
+            <Editor
+              ref={editorRef}
+              initialDocument={initialDocument}
+              onCodeChange={workspace.edit}
+              onPlayingChange={setPlaying}
+            />
           </div>
           {consoleOpen && (
             <>
@@ -310,9 +314,32 @@ export default function App() {
             </>
           )}
         </main>
-        {agentOpen && agentSize.handle}
-        {/* Stays mounted while hidden so the conversation is kept */}
-        <AgentPanel open={agentOpen} folder={workspace.root} onClose={toggleAgent} onTurnEnd={workspace.refresh} />
+        {sidebarOpen && sidebarSize.handle}
+        <Sidebar open={sidebarOpen} tab={sidebarTab} onTabChange={showSidebarTab}>
+          {(actions) => (
+            <>
+              <FileTree
+                active={sidebarTab === "files"}
+                actions={actions}
+                root={workspace.root}
+                entries={workspace.entries}
+                expanded={workspace.expanded}
+                currentPath={workspace.activeDocument.path}
+                onOpenFolder={workspace.openFolder}
+                onNewFile={workspace.newFile}
+                onRefresh={workspace.refresh}
+                onToggleDir={workspace.toggleDir}
+                onOpenPath={workspace.openPath}
+              />
+              <AgentPanel
+                open={sidebarOpen && sidebarTab === "assistant"}
+                actions={actions}
+                folder={workspace.root}
+                onTurnEnd={workspace.refresh}
+              />
+            </>
+          )}
+        </Sidebar>
       </div>
       <StatusBar
         latest={logs[logs.length - 1]}

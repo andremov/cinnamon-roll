@@ -1,14 +1,17 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { listen } from "@tauri-apps/api/event";
 import { agentReset, agentSend, agentStop, baseName, isTauri } from "../native";
 import { DotMatrix, type DotMatrixPattern } from "./DotMatrix";
 import { Icon } from "./Icon";
 
 interface AgentPanelProps {
+  /** Whether this is the sidebar view on show */
   open: boolean;
+  /** Where in the sidebar header this view puts its buttons */
+  actions: HTMLElement | null;
   /** The open folder, which is where the assistant works */
   folder: string | null;
-  onClose: () => void;
   /** Called when the assistant finishes a turn, since it may have changed files */
   onTurnEnd: () => void;
 }
@@ -194,21 +197,16 @@ export function AgentPanel(props: AgentPanelProps) {
   }, [setWorking]);
 
   return (
-    <aside className="agent" hidden={!props.open}>
-      <div className="pane-header">
-        <h2 className="pane-title">Assistant</h2>
-        <button className="link-button" onClick={reset} disabled={items.length === 0}>
-          New chat
-        </button>
-        <button
-          className="icon-button"
-          title="Hide assistant (Ctrl+Shift+A)"
-          aria-label="Hide assistant"
-          onClick={props.onClose}
-        >
-          <Icon name="close" />
-        </button>
-      </div>
+    <div className="agent" hidden={!props.open}>
+      {props.open &&
+        props.actions &&
+        items.length > 0 &&
+        createPortal(
+          <button className="icon-button" title="New chat" aria-label="New chat" onClick={reset}>
+            <Icon name="plus" />
+          </button>,
+          props.actions
+        )}
 
       <div className="agent-messages" ref={listRef}>
         {items.length === 0 && (
@@ -279,6 +277,6 @@ export function AgentPanel(props: AgentPanelProps) {
           </button>
         )}
       </form>
-    </aside>
+    </div>
   );
 }

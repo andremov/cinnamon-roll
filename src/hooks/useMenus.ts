@@ -16,7 +16,9 @@ export interface MenuActions {
   toggleRecording: () => void;
   toggleSidebar: () => void;
   togglePanel: () => void;
+  toggleFiles: () => void;
   toggleAgent: () => void;
+  closeTab: () => void;
   openSettings: () => void;
 }
 
@@ -66,6 +68,7 @@ export function useMenus(actions: MenuActions) {
               accelerator: "CmdOrCtrl+Shift+O",
               action: run("openFolder"),
             },
+            { id: "close-tab", text: "Close Tab", accelerator: "CmdOrCtrl+W", action: run("closeTab") },
             SEPARATOR,
             { id: "save", text: "Save", action: run("save") },
             { id: "save-as", text: "Save As...", accelerator: "CmdOrCtrl+Shift+S", action: run("saveAs") },
@@ -92,14 +95,16 @@ export function useMenus(actions: MenuActions) {
         {
           text: "View",
           items: [
-            { id: "toggle-sidebar", text: "Show or Hide Files", accelerator: "CmdOrCtrl+B", action: run("toggleSidebar") },
-            { id: "toggle-panel", text: "Show or Hide Console", accelerator: "CmdOrCtrl+J", action: run("togglePanel") },
             {
-              id: "toggle-agent",
-              text: "Show or Hide Assistant",
-              accelerator: "CmdOrCtrl+Shift+A",
-              action: run("toggleAgent"),
+              id: "toggle-sidebar",
+              text: "Show or Hide Sidebar",
+              accelerator: "CmdOrCtrl+B",
+              action: run("toggleSidebar"),
             },
+            { id: "toggle-files", text: "Files", accelerator: "CmdOrCtrl+Shift+E", action: run("toggleFiles") },
+            { id: "toggle-agent", text: "Assistant", accelerator: "CmdOrCtrl+Shift+A", action: run("toggleAgent") },
+            SEPARATOR,
+            { id: "toggle-panel", text: "Show or Hide Console", accelerator: "CmdOrCtrl+J", action: run("togglePanel") },
           ],
         },
       ],
@@ -117,7 +122,7 @@ export function useMenus(actions: MenuActions) {
 
       if (target.closest(".editor")) {
         items = [...CLIPBOARD, SEPARATOR, ...playback];
-      } else if (target.closest(".sidebar")) {
+      } else if (target.closest(".files")) {
         const path = target.closest("[data-file-path]")?.getAttribute("data-file-path");
         items = [
           ...(path

@@ -8,19 +8,13 @@ interface TopBarProps {
   playing: boolean;
   recording: boolean;
   bpm: number;
-  fileName: string;
-  /** Full path of the open file, if it has one */
-  filePath: string | null;
-  dirty: boolean;
   sidebarOpen: boolean;
-  agentOpen: boolean;
   getPosition: () => number;
   onPlay: () => void;
   onStop: () => void;
   onToggleRecording: () => void;
   onBpmChange: (bpm: number) => void;
   onToggleSidebar: () => void;
-  onToggleAgent: () => void;
   onOpenSettings: () => void;
   /** Opens the main menu at a point in the window. Only given where there is no menu bar. */
   onOpenMenu?: (x: number, y: number) => void;
@@ -69,8 +63,8 @@ function TempoField({ bpm, onChange }: { bpm: number; onChange: (bpm: number) =>
   );
 }
 
-// The bar across the top of the window: the open file, playback, and the
-// buttons that show or hide the side panes. On Windows and macOS it is also
+// The bar across the top of the window: playback in the middle, and settings
+// and the sidebar button at the end. On Windows and macOS it is also
 // the window's title bar: the window is dragged by it, and the system draws
 // its own buttons over one end (see hooks/useTitleBar.ts).
 export function TopBar(props: TopBarProps) {
@@ -95,19 +89,6 @@ export function TopBar(props: TopBarProps) {
             <Icon name="menu" />
           </button>
         )}
-        <button
-          className={`tool-button ${props.sidebarOpen ? "is-active" : ""}`}
-          title="Show or hide files (Ctrl+B)"
-          aria-label="Show or hide files"
-          aria-pressed={props.sidebarOpen}
-          onClick={props.onToggleSidebar}
-        >
-          <Icon name="sidebar" />
-        </button>
-        <div className="topbar-file" title={props.filePath ?? "Not saved to a file yet"}>
-          <span className="topbar-file-name">{props.fileName}</span>
-          {props.dirty && <span className="topbar-dirty" title="Unsaved changes (Ctrl+S to save)" />}
-        </div>
       </div>
 
       <div className="transport">
@@ -144,13 +125,13 @@ export function TopBar(props: TopBarProps) {
           <Icon name="settings" />
         </button>
         <button
-          className={`tool-button tool-button-labelled ${props.agentOpen ? "is-active" : ""}`}
-          title="Show or hide the assistant (Ctrl+Shift+A)"
-          aria-pressed={props.agentOpen}
-          onClick={props.onToggleAgent}
+          className={`tool-button ${props.sidebarOpen ? "is-active" : ""}`}
+          title={props.sidebarOpen ? "Hide sidebar (Ctrl+B)" : "Show sidebar (Ctrl+B)"}
+          aria-label={props.sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+          aria-expanded={props.sidebarOpen}
+          onClick={props.onToggleSidebar}
         >
-          <Icon name="assistant" />
-          Assistant
+          <Icon name="sidebar-right" />
         </button>
       </div>
     </header>
