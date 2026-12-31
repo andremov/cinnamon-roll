@@ -11,6 +11,7 @@ import { transpiler } from "@strudel/transpiler";
 import { getAudioContext, webaudioOutput } from "@strudel/webaudio";
 import { MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { createLiveUpdate } from "@/lib/liveUpdate";
 import { watchSelection, type SelectionAnchor } from "@/lib/selectionWatcher";
 import { initAudio, prebake } from "../strudel/setup";
 
@@ -75,6 +76,13 @@ function seedEditorSettings() {
   localStorage.setItem(DEFAULTS_KEY, "1");
 }
 
+/** Takes the highlights, inline visuals and sliders of the playing pattern out of the editor */
+function clearPlaybackMarks(view: any) {
+  updateMiniLocations(view, []);
+  updateWidgets(view, []);
+  updateSliderWidgets(view, []);
+}
+
 // Wraps Strudel's own editor, which handles evaluation, scheduling, note
 // highlighting and inline visuals such as ._punchcard() and sliders.
 export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(props, ref) {
@@ -100,6 +108,9 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
   const currentIdRef = useRef(props.initialDocument.id);
   /** The document whose code is playing, which is the one highlights belong to */
   const evaluatedIdRef = useRef<string | null>(null);
+  /** The document whose code is being evaluated */
+  const evaluatingIdRef = useRef(props.initialDocument.id);
+  const liveUpdateRef = useRef<ReturnType<typeof createLiveUpdate> | null>(null);
 
   useEffect(() => {
     const root = rootRef.current!;
@@ -128,17 +139,37 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       bgFill: false,
       solo: false,
       prebake,
-      beforeEval: initAudio,
+      beforeEval: ({ code }: { code: string }) => {
+        evaluatingIdRef.current = currentIdRef.current;
+        liveUpdateRef.current?.noteRun(code);
+        return initAudio();
+      },
       afterEval: () => {
-        evaluatedIdRef.current = currentIdRef.current;
+        evaluatedIdRef.current = evaluatingIdRef.current;
+        // Another tab was opened while the code was being evaluated
+        if (evaluatedIdRef.current !== currentIdRef.current) clearPlaybackMarks(mirrorRef.current.editor);
       },
       onToggle: (started: boolean) => propsRef.current.onPlayingChange(started),
       onUpdateState: () => {
         // Fires on every edit; the constructor also fires it before `mirror` exists
-        if (mirrorRef.current) propsRef.current.onCodeChange(mirrorRef.current.code);
+        if (!mirrorRef.current) return;
+        propsRef.current.onCodeChange(mirrorRef.current.code);
+        liveUpdateRef.current?.schedule();
       },
     });
     mirrorRef.current = mirror;
+    liveUpdateRef.current = createLiveUpdate({
+      root,
+      getChangedCode: () => {
+        const { scheduler, state } = mirror.repl;
+        if (!scheduler.started || evaluatedIdRef.current !== currentIdRef.current) return null;
+        return mirror.code === state.activeCode ? null : mirror.code;
+      },
+      parse: (code) => transpiler(code, { id: mirror.id }),
+      // Not mirror.evaluate(), which flashes the code. `false` keeps a pattern
+      // that was stopped in the meantime from starting again.
+      run: (code) => mirror.repl.evaluate(code, false),
+    });
     // Before the blank state is kept, so that every document is watched
     selectionRef.current = watchSelection(mirror.editor, paneRef.current!, setAskAnchor);
     blankStateRef.current = mirror.editor.state;
@@ -147,6 +178,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       observer.disconnect();
       selectionRef.current?.destroy();
       selectionRef.current = null;
+      liveUpdateRef.current?.destroy();
+      liveUpdateRef.current = null;
       mirror.stop();
       mirror.clear();
       mirror.editor.destroy();
@@ -202,17 +235,14 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         }
         // Highlights and inline visuals follow the playing pattern. A document
         // that is not the one playing must not show them.
-        const clearPlaybackMarks = () => {
-          if (currentIdRef.current !== id || evaluatedIdRef.current === id) return;
-          updateMiniLocations(view, []);
-          updateWidgets(view, []);
-          updateSliderWidgets(view, []);
+        const clearMarks = () => {
+          if (currentIdRef.current === id && evaluatedIdRef.current !== id) clearPlaybackMarks(view);
         };
-        clearPlaybackMarks();
+        clearMarks();
         if (version !== current) {
           mirror.updateSettings(codemirrorSettings.get());
           // Strudel puts the highlights back a moment after settings are applied
-          setTimeout(clearPlaybackMarks, SETTINGS_SETTLE_MS);
+          setTimeout(clearMarks, SETTINGS_SETTLE_MS);
         }
         view.focus();
       },

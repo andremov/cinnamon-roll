@@ -8,6 +8,7 @@ An unofficial desktop editor for [Strudel](https://strudel.cc) live-coding patte
 
 - **Edits files in place.** Open a folder and its `.strudel` and `.js` patterns appear in the sidebar. Each file opens in its own tab, and saving writes back to the same file.
 - **Runs Strudel's editor.** Evaluation, note highlighting, and inline visuals such as `._punchcard()` and `._scope()` come from `@strudel/codemirror`.
+- **Updates while playing.** Ctrl+Enter applies edits without restarting the pattern. Settings > Playback > Update while playing applies them on its own, half a second after you stop typing.
 - **Keeps samples on disk.** Every sound is saved to a library folder the first time it plays and loads from there afterwards. Whole packs can be downloaded under Settings > Samples, and your own sample folders can be added.
 - **Talks to other gear.** `.midi()` sends MIDI, and `.osc()` sends OSC over UDP directly, with no bridge program.
 - **Records.** The record button captures the master output to a WAV file.

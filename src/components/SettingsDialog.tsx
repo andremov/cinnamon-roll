@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Hint } from "@/components/ui/tooltip";
+import { getLiveUpdate, setLiveUpdate } from "@/lib/liveUpdate";
 import { cn } from "@/lib/utils";
 import { APP_THEMES, editorSettingsFor, getAppTheme, setAppTheme, type AppTheme } from "../theme";
 import { isTauri } from "../native";
@@ -40,7 +41,7 @@ interface SettingsDialogProps {
   log: Log;
 }
 
-const SECTIONS = ["Audio", "Samples", "MIDI and OSC", "Appearance", "Updates"] as const;
+const SECTIONS = ["Playback", "Audio", "Samples", "MIDI and OSC", "Appearance", "Updates"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const MIN_FONT_SIZE = 10;
@@ -56,6 +57,28 @@ let knownMidiOutputs: string[] | null = null;
 
 const selectTrigger = "w-[200px] bg-popover text-xs";
 const selectItem = "text-xs";
+
+function PlaybackSettings() {
+  const [liveUpdate, setChecked] = useState(getLiveUpdate);
+
+  return (
+    <SettingsGroup title="Editing">
+      <SettingsRow label="Update while playing">
+        <Switch
+          checked={liveUpdate}
+          onCheckedChange={(on) => {
+            setLiveUpdate(on);
+            setChecked(on);
+          }}
+        />
+      </SettingsRow>
+      <SettingsNote>
+        Edits to the playing pattern take effect half a second after you stop typing. Code with an error in it is left
+        out until it works. When this is off, press Ctrl+Enter to apply them.
+      </SettingsNote>
+    </SettingsGroup>
+  );
+}
 
 function AudioSettings({ log }: { log: Log }) {
   const [devices, setDevices] = useState(knownDevices);
@@ -289,10 +312,10 @@ function UpdateSettings({ onInstall }: { onInstall: () => void }) {
   );
 }
 
-// Everything that is set up once and then left alone: audio output, the
+// Everything that is set up once and then left alone: playback, audio output, the
 // sample library, MIDI and OSC, how the app and its editor look, and updates
 export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstallUpdate, log }: SettingsDialogProps) {
-  const [section, setSection] = useState<Section>("Audio");
+  const [section, setSection] = useState<Section>("Playback");
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -332,6 +355,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstal
             </Button>
           </Hint>
           <div>
+            {section === "Playback" && <PlaybackSettings />}
             {section === "Audio" && <AudioSettings log={log} />}
             {section === "Samples" && <SamplesPanel log={log} />}
             {section === "MIDI and OSC" && <ConnectionSettings log={log} />}
