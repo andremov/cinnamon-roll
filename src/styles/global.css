@@ -573,6 +573,8 @@ span.panel-dim {
 }
 
 .agent-item {
+  /* The list is a flex column, which would otherwise squash rows to fit */
+  flex-shrink: 0;
   font-size: 13px;
   line-height: 1.55;
   white-space: pre-wrap;
