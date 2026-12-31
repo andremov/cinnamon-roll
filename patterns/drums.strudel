@@ -1,0 +1,4 @@
+stack(
+  s("bd*2, ~ sd, hh*4").bank("RolandTR909"),
+  s("cp").every(4, fast(2))
+).cpm(140/4)

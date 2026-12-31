@@ -2,37 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="stylesheet" href="/src/styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Strudel Desktop</title>
-    <script src="https://unpkg.com/@strudel/embed@latest"></script>
   </head>
   <body>
-    <div class="toolbar">
-      <button id="openBtn">Open</button>
-      <button id="saveBtn">Save</button>
-      <button id="saveAsBtn">Save As</button>
-      <button id="playBtn">Play</button>
-      <button id="stopBtn" disabled>Stop</button>
-    </div>
-
-    <div id="strudel" class="editor-container">
-      <strudel-repl>
-        <!--
-setcps(1)
-n("<0 1 2 3 4>*8").scale('G4 minor')
-.s("gm_lead_6_voice")
-.clip(sine.range(.2,.8).slow(8))
-.jux(rev)
-.room(2)
-.sometimes(add(note("12")))
-.lpf(perlin.range(200,20000).slow(4))
--->
-      </strudel-repl>
-    </div>
-
-    <div id="statusBar" class="status-bar">Ready</div>
-
-    <script type="module" src="/src/main.js"></script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

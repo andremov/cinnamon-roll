@@ -1,0 +1,8 @@
+// Welcome to Strudel Desktop
+// Press Ctrl+Enter to play, Ctrl+. to stop
+
+stack(
+  s("bd ~ bd ~, ~ sd ~ sd").bank("RolandTR808"),
+  s("hh*8").gain(0.4),
+  note("<c2 eb2 g1 bb1>(3,8)").s("sawtooth").lpf(800).gain(0.6)
+)
