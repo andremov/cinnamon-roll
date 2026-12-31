@@ -2,7 +2,8 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useUpdateState } from "../updates";
+import { isTauri } from "../native";
+import { checkForUpdate, useUpdateState, type UpdateState } from "../updates";
 import { LOG_COLOR, type LogEntry } from "./Console";
 
 interface StatusBarProps {
@@ -14,17 +15,49 @@ interface StatusBarProps {
   onInstallUpdate: () => void;
 }
 
-/** Says when there is a new version. Nothing shows the rest of the time. */
-function UpdateNotice({ onInstall }: { onInstall: () => void }) {
-  const update = useUpdateState();
-  if (update.status === "downloading") {
-    return <span className="shrink-0">Downloading update{update.percent !== null && ` ${update.percent}%`}</span>;
+/** What the update button says, and its tooltip */
+function updateText(update: UpdateState): [label: string, hint: string] {
+  switch (update.status) {
+    case "idle":
+      return ["Check for updates", "Look for a new version"];
+    case "checking":
+      return ["Checking for updates...", "Looking for a new version"];
+    case "current":
+      return ["Up to date", "This is the latest version. Click to check again"];
+    case "available":
+      return ["Update available", `Install version ${update.version} and restart`];
+    case "downloading":
+      return [
+        `Downloading update${update.percent === null ? "" : ` ${update.percent}%`}`,
+        `Downloading version ${update.version}`,
+      ];
+    case "ready":
+      return ["Restart to update", `Install version ${update.version} and restart`];
+    case "installing":
+      return ["Installing update...", `Installing version ${update.version}`];
+    case "error":
+      return ["Update failed", `${update.message}. Click to check again`];
   }
-  if (update.status !== "available" && update.status !== "ready") return null;
+}
+
+/** Checks for a new version, then installs the one it found */
+function UpdateButton({ onInstall }: { onInstall: () => void }) {
+  const update = useUpdateState();
+  if (!isTauri) return null;
+
+  const found = update.status === "available" || update.status === "ready";
+  const busy = update.status === "checking" || update.status === "downloading" || update.status === "installing";
+  const [label, hint] = updateText(update);
   return (
-    <Hint label={`Install version ${update.version} and restart`} side="top">
-      <Button variant="ghost" size="xs" className="shrink-0 px-2 text-highlight" onClick={onInstall}>
-        {update.status === "ready" ? "Restart to update" : "Update available"}
+    <Hint label={hint} side="top">
+      <Button
+        variant="ghost"
+        size="xs"
+        className={cn("shrink-0 px-2", found ? "text-highlight" : "text-muted-foreground")}
+        disabled={busy}
+        onClick={found ? onInstall : () => checkForUpdate()}
+      >
+        <span aria-live="polite">{label}</span>
       </Button>
     </Hint>
   );
@@ -51,7 +84,7 @@ export function StatusBar({ latest, consoleOpen, folder, onToggleConsole, onInst
         </button>
       </Hint>
       <div className="flex min-w-0 max-w-1/2 shrink-0 items-center gap-3">
-        <UpdateNotice onInstall={onInstallUpdate} />
+        <UpdateButton onInstall={onInstallUpdate} />
         {folder && (
           // Right-to-left cuts long paths at the start, where they are least useful
           <span className="truncate font-mono text-[11px] [direction:rtl]" title="The open folder">
