@@ -8,8 +8,9 @@
 //! There can be many chats, each with a Claude Code session of its own; see
 //! `threads.rs` for how they are kept.
 
+use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -46,7 +47,7 @@ You control the running app with the `strudel` command in your shell tool. It is
 - `strudel play` evaluates the editor code and starts playback. It prints the evaluation error if there is one, and exits non-zero. `strudel play <file>` puts a file's contents in the editor first.
 - `strudel stop` stops playback.
 - `strudel logs` prints recent console lines, including errors from sounds that failed to load.
-- `strudel open <path>` loads a file into the editor, discarding unsaved edits.
+- `strudel open <path>` shows a file in the editor. If that file is already open with unsaved edits, it refuses, and there is no way for you to discard them: tell the person, who can save or close the tab, and do not work around it.
 - `strudel save` writes the editor contents back to the open file.
 - `strudel sounds [filter]` lists available sound names.
 
@@ -152,6 +153,47 @@ fn working_dir(app: &AppHandle, state: &AppState) -> Result<PathBuf, String> {
     scratch_dir(app)
 }
 
+/// What Claude Code is started with. The open folder may be someone else's,
+/// and headless mode does not ask whether it is trusted, so nothing in the
+/// folder may run a program or grant a permission.
+fn arguments(
+    prompt: &str,
+    scratch: &Path,
+    suggest: bool,
+    model: Option<&str>,
+    session: Option<&str>,
+) -> Vec<OsString> {
+    let mut args: Vec<OsString> = [
+        &["--print", "--verbose", "--include-partial-messages"][..],
+        &["--input-format", "stream-json", "--output-format", "stream-json"],
+        &["--permission-mode", "acceptEdits"],
+        &["--tools", TOOLS],
+        &["--allowedTools", ALLOWED_TOOLS],
+        // The empty value loads no settings at all. The folder's would bring
+        // its hooks, which are shell commands, and its skills, commands and
+        // agents. The person's own are written for coding work elsewhere.
+        &["--setting-sources", ""],
+        // Nor the programs listed in the folder's .mcp.json
+        &["--strict-mcp-config"],
+        &["--append-system-prompt", prompt],
+    ]
+    .concat()
+    .into_iter()
+    .map(OsString::from)
+    .collect();
+    args.extend(["--add-dir".into(), scratch.into()]);
+    if suggest {
+        args.extend(["--prompt-suggestions".into(), "true".into()]);
+    }
+    if let Some(model) = model {
+        args.extend(["--model".into(), model.into()]);
+    }
+    if let Some(session) = session {
+        args.extend(["--resume".into(), session.into()]);
+    }
+    args
+}
+
 fn spawn(
     app: &AppHandle,
     cwd: PathBuf,
@@ -162,33 +204,13 @@ fn spawn(
     let scratch = scratch_dir(app)?;
     let prompt = format!("{SYSTEM_PROMPT}\n\nDraft file: {}", scratch.join("draft.strudel").display());
     let mut command = Command::new(claude_program());
+    let mut session = store.session(&thread);
     command
         .current_dir(&cwd)
-        .args(["--print", "--verbose", "--include-partial-messages"])
-        .args(["--input-format", "stream-json", "--output-format", "stream-json"])
-        .args(["--permission-mode", "acceptEdits"])
-        .args(["--tools", TOOLS])
-        .args(["--allowedTools", ALLOWED_TOOLS])
-        // Only settings from the open folder apply, so instructions written
-        // for coding work elsewhere on this machine do not leak in.
-        .args(["--setting-sources", "project"])
-        .arg("--strict-mcp-config")
-        .args(["--append-system-prompt", &prompt])
-        .arg("--add-dir")
-        .arg(&scratch)
+        .args(arguments(&prompt, &scratch, can_suggest(), model.as_deref(), session.as_deref()))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    if can_suggest() {
-        command.args(["--prompt-suggestions", "true"]);
-    }
-    if let Some(model) = &model {
-        command.args(["--model", model]);
-    }
-    let mut session = store.session(&thread);
-    if let Some(id) = &session {
-        command.args(["--resume", id]);
-    }
 
     // Put the `strudel` tool, which sits next to this program, on the agent's PATH
     if let Some(bin_dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(PathBuf::from)) {
@@ -343,4 +365,50 @@ pub async fn agent_thread_delete(
         agent.kill();
     }
     store(&app, &state)?.delete(&id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starts_claude_without_any_settings_from_the_folder() {
+        let args = arguments("PROMPT", Path::new("scratch"), true, Some("opus"), Some("session-1"));
+        let expected = [
+            "--print",
+            "--verbose",
+            "--include-partial-messages",
+            "--input-format",
+            "stream-json",
+            "--output-format",
+            "stream-json",
+            "--permission-mode",
+            "acceptEdits",
+            "--tools",
+            TOOLS,
+            "--allowedTools",
+            ALLOWED_TOOLS,
+            "--setting-sources",
+            "",
+            "--strict-mcp-config",
+            "--append-system-prompt",
+            "PROMPT",
+            "--add-dir",
+            "scratch",
+            "--prompt-suggestions",
+            "true",
+            "--model",
+            "opus",
+            "--resume",
+            "session-1",
+        ];
+        assert_eq!(args, expected);
+    }
+
+    #[test]
+    fn leaves_out_what_was_not_asked_for() {
+        let args = arguments("PROMPT", Path::new("scratch"), false, None, None);
+        assert_eq!(args.last().unwrap(), "scratch");
+        assert!(!args.iter().any(|arg| arg == "--model" || arg == "--resume" || arg == "--prompt-suggestions"));
+    }
 }

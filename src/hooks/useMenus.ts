@@ -8,6 +8,10 @@ export interface MenuActions {
   openFile: () => void;
   openFolder: () => void;
   openPath: (path: string) => void;
+  /** Starts typing a new name in the file tree */
+  renameFile: (path: string) => void;
+  duplicateFile: (path: string) => void;
+  deleteFile: (path: string) => void;
   refresh: () => void;
   save: () => void;
   saveAs: () => void;
@@ -17,11 +21,15 @@ export interface MenuActions {
   toggleSidebar: () => void;
   togglePanel: () => void;
   toggleFiles: () => void;
+  toggleSounds: () => void;
   toggleAgent: () => void;
   closeTab: () => void;
   askAboutSelection: () => void;
   openSettings: () => void;
 }
+
+/** The actions that are about one file in the tree */
+type FileAction = "openPath" | "renameFile" | "duplicateFile" | "deleteFile";
 
 export interface MenuItem {
   label: string;
@@ -68,7 +76,7 @@ export function useMenus(actions: MenuActions) {
   actionsRef.current = actions;
 
   const menus = useMemo(() => {
-    const run = (name: keyof Omit<MenuActions, "openPath">) => () => actionsRef.current[name]();
+    const run = (name: Exclude<keyof MenuActions, FileAction>) => () => actionsRef.current[name]();
 
     const play: MenuItem = { label: "Play", shortcut: "Ctrl+Enter", run: run("play"), boundByWindow: true };
     const stop: MenuItem = { label: "Stop", shortcut: "Ctrl+.", run: run("stop"), boundByWindow: true };
@@ -114,6 +122,7 @@ export function useMenus(actions: MenuActions) {
         entries: [
           { label: "Show or Hide Sidebar", shortcut: "Ctrl+B", run: run("toggleSidebar") },
           { label: "Files", shortcut: "Ctrl+Shift+E", run: run("toggleFiles") },
+          { label: "Sounds", shortcut: "Ctrl+Shift+U", run: run("toggleSounds") },
           { label: "Assistant", shortcut: "Ctrl+Shift+A", run: run("toggleAgent") },
           "separator",
           { label: "Show or Hide Console", shortcut: "Ctrl+J", run: run("togglePanel") },
@@ -126,14 +135,21 @@ export function useMenus(actions: MenuActions) {
       if (target.closest('[data-pane="editor"]')) {
         return [...CLIPBOARD, "separator", ask, "separator", play, stop];
       }
+      // Before the file tree, where a name can be typed
+      if (target.closest("textarea, input")) return CLIPBOARD;
       if (target.closest('[data-pane="files"]')) {
         const path = target.closest("[data-file-path]")?.getAttribute("data-file-path");
-        const open: MenuEntry[] = path
-          ? [{ label: `Open ${baseName(path)}`, run: () => actionsRef.current.openPath(path) }, "separator"]
+        const file: MenuEntry[] = path
+          ? [
+              { label: `Open ${baseName(path)}`, run: () => actionsRef.current.openPath(path) },
+              { label: "Rename", shortcut: "F2", run: () => actionsRef.current.renameFile(path) },
+              { label: "Duplicate", run: () => actionsRef.current.duplicateFile(path) },
+              { label: "Delete", shortcut: "Del", run: () => actionsRef.current.deleteFile(path) },
+              "separator",
+            ]
           : [];
-        return [...open, newPattern, openFolder, { label: "Refresh", run: run("refresh") }];
+        return [...file, newPattern, openFolder, { label: "Refresh", run: run("refresh") }];
       }
-      if (target.closest("textarea, input")) return CLIPBOARD;
       return getSelection()?.isCollapsed === false ? CLIPBOARD.filter((item) => item.system === "Copy") : [];
     };
 

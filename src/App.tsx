@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Editor, type EditorHandle, type EvalError } from "./components/Editor";
 import { FileTree } from "./components/FileTree";
+import { SoundsPanel } from "./components/SoundsPanel";
 import { Sidebar, SIDEBAR_TABS, type SidebarTab } from "./components/Sidebar";
 import { TabBar } from "./components/TabBar";
 import { TopBar } from "./components/TopBar";
@@ -16,12 +17,12 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UnsavedDialog } from "./components/UnsavedDialog";
 import { useControl } from "./hooks/useControl";
 import { systemMenuBar, useMenus } from "./hooks/useMenus";
+import { useRecorder } from "./hooks/useRecorder";
 import { useTitleBar } from "./hooks/useTitleBar";
 import { useResizable } from "./hooks/useResizable";
-import { closeWindow, isTauri, pickRecordingPath, writeRecording } from "./native";
-import { startRecording, type Recording } from "./strudel/recorder";
+import { closeWindow, isTauri } from "./native";
 import { checkForUpdate, installUpdate } from "./updates";
-import { initAudio, listSounds } from "./strudel/setup";
+import { listSounds } from "./strudel/setup";
 
 const DEFAULT_CODE = `// Welcome to Cinnamon Roll
 // Press Ctrl+Enter to play, Ctrl+. to stop
@@ -57,7 +58,6 @@ let nextLogId = 0;
 export default function App() {
   const editorRef = useRef<EditorHandle>(null);
   const agentRef = useRef<AgentPanelHandle>(null);
-  const recordingRef = useRef<Recording | null>(null);
   const [sidebarOpen, toggleSidebar] = usePaneOpen("strudel-desktop.sidebarOpen", true);
   // The console used to start open, and was remembered under "consoleOpen". The
   // status bar shows its latest line while it is closed.
@@ -89,7 +89,6 @@ export default function App() {
   const [evalError, setEvalError] = useState<EvalError | null>(null);
   /** The error that was hidden with its close button */
   const [hiddenError, setHiddenError] = useState<EvalError | null>(null);
-  const [recording, setRecording] = useState(false);
   const [bpm, setBpm] = useState(120);
 
   const log = useCallback((message: string, type: LogEntry["type"] = "info") => {
@@ -111,6 +110,7 @@ export default function App() {
   const workspace = useWorkspace({
     blankCode: DEFAULT_CODE,
     showDocument: (id, code) => editorRef.current?.showDocument(id, code),
+    reloadDocument: (id, code) => editorRef.current?.reloadDocument(id, code),
     closeDocument: (id) => editorRef.current?.closeDocument(id),
     log,
   });
@@ -122,6 +122,8 @@ export default function App() {
     playedCode,
     evalError,
   });
+  /** The file in the tree whose name is being typed */
+  const [renaming, setRenaming] = useState<string | null>(null);
   // The editor is created once, on the document that is open at launch
   const [initialDocument] = useState(workspace.activeDocument);
 
@@ -135,6 +137,7 @@ export default function App() {
     if (!sidebarOpen || sidebarTab === tab) toggleSidebar();
   };
   const toggleFiles = () => toggleSidebarTab("files");
+  const toggleSounds = () => toggleSidebarTab("sounds");
   const toggleAgent = () => toggleSidebarTab("assistant");
 
   /** The code selected in the editor, named after the tab it is in */
@@ -168,38 +171,7 @@ export default function App() {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
-  const toggleRecording = useCallback(async () => {
-    try {
-      if (!recordingRef.current) {
-        await initAudio();
-        recordingRef.current = await startRecording();
-        setRecording(true);
-        log("Recording started");
-        return;
-      }
-      const wav = recordingRef.current.stop();
-      recordingRef.current = null;
-      setRecording(false);
-      const name = `strudel-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.wav`;
-      if (isTauri) {
-        const path = await pickRecordingPath(name);
-        if (!path) return log("Recording discarded");
-        await writeRecording(path, wav);
-        log(`Recording saved to ${path}`);
-      } else {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
-        link.download = name;
-        link.click();
-        URL.revokeObjectURL(link.href);
-        log(`Recording downloaded as ${name}`);
-      }
-    } catch (err) {
-      recordingRef.current = null;
-      setRecording(false);
-      log(`Recording failed: ${err}`, "error");
-    }
-  }, [log]);
+  const { recording, toggle: toggleRecording, isRecording } = useRecorder(log);
 
   useEffect(() => {
     // A development build would be offered the released version over itself
@@ -209,13 +181,13 @@ export default function App() {
   const startUpdate = useCallback(
     () =>
       installUpdate(async () => {
-        if (recordingRef.current) {
+        if (isRecording()) {
           log("Stop the recording before installing the update", "error");
           return false;
         }
         return saveAllBeforeClosing("Installing the update closes the app.");
       }),
-    [log, saveAllBeforeClosing]
+    [log, isRecording, saveAllBeforeClosing]
   );
 
   // Commands from the `strudel` command-line tool
@@ -241,6 +213,9 @@ export default function App() {
     openFile: workspace.openFile,
     openFolder: workspace.openFolder,
     openPath: workspace.openPath,
+    renameFile: setRenaming,
+    duplicateFile: workspace.duplicateFile,
+    deleteFile: workspace.deleteFile,
     refresh: workspace.refresh,
     save: workspace.save,
     saveAs: workspace.saveAs,
@@ -250,6 +225,7 @@ export default function App() {
     toggleSidebar,
     togglePanel: toggleConsole,
     toggleFiles,
+    toggleSounds,
     toggleAgent,
     closeTab: workspace.closeActive,
     askAboutSelection,
@@ -275,6 +251,7 @@ export default function App() {
           b: toggleSidebar,
           j: toggleConsole,
           "shift+e": toggleFiles,
+          "shift+u": toggleSounds,
           "shift+a": toggleAgent,
           l: askAboutSelection,
           q: isTauri ? closeWindow : undefined,
@@ -366,6 +343,15 @@ export default function App() {
                 onRefresh={workspace.refresh}
                 onToggleDir={workspace.toggleDir}
                 onOpenPath={workspace.openPath}
+                renaming={renaming}
+                onRenamingChange={setRenaming}
+                onRename={workspace.renameFile}
+                onDelete={workspace.deleteFile}
+              />
+              <SoundsPanel
+                active={sidebarOpen && sidebarTab === "sounds"}
+                onInsert={(sound, n) => editorRef.current?.insertSound(sound, n)}
+                onOpenSettings={openSettings}
               />
               <AssistantEditorContext value={assistant}>
                 <AgentPanel
@@ -375,7 +361,11 @@ export default function App() {
                   open={sidebarOpen && sidebarTab === "assistant"}
                   actions={actions}
                   folder={workspace.root}
-                  onTurnEnd={workspace.refresh}
+                  checkFiles={workspace.checkOpenFiles}
+                  onTurnEnd={() => {
+                    workspace.refresh();
+                    workspace.checkOpenFiles();
+                  }}
                 />
               </AssistantEditorContext>
             </>

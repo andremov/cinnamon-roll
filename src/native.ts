@@ -34,10 +34,18 @@ export const getWorkspace = () => invoke<string | null>("get_workspace");
 export const pickWorkspace = () => invoke<string | null>("pick_workspace");
 export const listDir = (path: string) => invoke<DirEntry[]>("list_dir", { path });
 export const readText = (path: string) => invoke<string>("read_text", { path });
+/** Null if there is no such file. Fails if it is there but cannot be read. */
+export const readTextIfExists = (path: string) => invoke<string | null>("read_text_if_exists", { path });
 export const writeText = (path: string, content: string) => invoke<void>("write_text", { path, content });
 export const openFileDialog = () => invoke<OpenedFile | null>("open_file_dialog");
 export const saveFileDialog = (content: string, suggestedName: string) =>
   invoke<string | null>("save_file_dialog", { content, suggestedName });
+/** Gives a pattern in the open folder another name, and returns its new path. Fails if the name is taken. */
+export const renameFile = (path: string, name: string) => invoke<string>("rename_file", { path, name });
+/** Copies a pattern in the open folder next to itself, and returns the path of the copy */
+export const duplicateFile = (path: string) => invoke<string>("duplicate_file", { path });
+/** Moves a pattern in the open folder to the recycle bin */
+export const deleteFile = (path: string) => invoke<void>("delete_file", { path });
 
 // Sample library
 export const sampleLibraryInfo = () => invoke<LibraryInfo>("sample_library_info");
@@ -50,10 +58,20 @@ export const pickSampleFolder = () => invoke<SampleFolder | null>("pick_sample_f
 export const removeSampleFolder = (path: string) => invoke<void>("remove_sample_folder", { path });
 
 // Audio
-export const pickRecordingPath = (suggestedName: string) =>
-  invoke<string | null>("pick_recording_path", { suggestedName });
-export const writeRecording = (path: string, bytes: Uint8Array) =>
-  invoke<void>("write_recording", bytes, { headers: { "file-path": encodeURIComponent(path) } });
+/** Starts a WAV file in the app's recordings folder */
+export const recordingStart = (sampleRate: number) =>
+  invoke<{ id: number; path: string }>("recording_start", { sampleRate });
+/** Adds 16-bit stereo audio. Batches are numbered from 0. Returns false once the file is full. */
+export const recordingAppend = (id: number, batch: number, pcm: Uint8Array) =>
+  invoke<boolean>("recording_append", pcm, {
+    headers: { "recording-id": String(id), "recording-batch": String(batch) },
+  });
+/** Returns false if nothing was recorded, in which case there is no file */
+export const recordingFinish = (id: number) => invoke<boolean>("recording_finish", { id });
+/** Asks where to save a finished recording and moves it there. Null if cancelled. */
+export const recordingSave = (id: number) => invoke<string | null>("recording_save", { id });
+/** Repairs recordings that were cut short by the app closing, and says where they are */
+export const recordingRecover = () => invoke<Array<{ path: string; error: string | null }>>("recording_recover");
 export const sendOsc = (message: {
   host: string;
   port: number;

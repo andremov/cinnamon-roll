@@ -11,9 +11,12 @@ import { transpiler } from "@strudel/transpiler";
 import { getAudioContext, webaudioOutput } from "@strudel/webaudio";
 import { MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { insertSound } from "@/lib/insertSound";
 import { createLiveUpdate } from "@/lib/liveUpdate";
+import { reloadEdit } from "@/lib/reloadEdit";
 import { watchSelection, type SelectionAnchor } from "@/lib/selectionWatcher";
 import { initAudio, prebake } from "../strudel/setup";
+import type { SoundCode } from "../strudel/sounds";
 
 /** A piece of the code, and the lines it spans, counted from 1 */
 export interface EditorSelection {
@@ -28,8 +31,16 @@ export interface EditorHandle {
   getSelection(): EditorSelection | null;
   /** Replaces the code of an open document, which need not be the one on show */
   setCode(id: string, code: string): void;
+  /**
+   * Gives an open document newer code from its file. Only the part that differs
+   * is replaced, so the cursor and the highlights of a playing pattern stay
+   * where they were, and undo brings the previous code back.
+   */
+  reloadDocument(id: string, code: string): void;
   /** Puts code over the selection, or below the cursor's line if nothing is selected */
   insert(code: string): void;
+  /** Puts a sound at the cursor: only its name inside a string, and the code that plays it elsewhere */
+  insertSound(sound: SoundCode, n: number): void;
   /**
    * Switches the editor to another open document. Each document keeps its own
    * undo history and cursor; `code` is used when the editor has not shown the
@@ -253,6 +264,12 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         if (!state) return;
         statesRef.current.set(id, state.update({ changes: { from: 0, to: state.doc.length, insert: code } }).state);
       },
+      reloadDocument: (id, code) => {
+        const view = mirrorRef.current?.editor;
+        if (id === currentIdRef.current) return view?.dispatch(reloadEdit(view.state, code));
+        const state = statesRef.current.get(id);
+        if (state) statesRef.current.set(id, state.update(reloadEdit(state, code)).state);
+      },
       insert: (code) => {
         const view = mirrorRef.current?.editor;
         if (!view) return;
@@ -274,6 +291,12 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
           selection: { anchor: from + insert.length },
           scrollIntoView: true,
         });
+        view.focus();
+      },
+      insertSound: (sound, n) => {
+        const view = mirrorRef.current?.editor;
+        if (!view) return;
+        view.dispatch(insertSound(view.state, sound, n));
         view.focus();
       },
       getSelection: () => {

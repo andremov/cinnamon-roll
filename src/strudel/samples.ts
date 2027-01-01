@@ -13,9 +13,15 @@ export interface SamplePack {
   url: string;
 }
 
+// Strudel keeps a tag with each sound, which is how the Sounds view knows where
+// one came from (see sounds.ts). Packs are tagged with their id.
+export const DRUM_MACHINES_TAG = "tidal-drum-machines";
+/** Goes before the path in the tag of a sound from one of the user's folders */
+export const FOLDER_TAG = "folder:";
+
 // The same sample maps the upstream REPL loads at startup
 export const SAMPLE_PACKS: SamplePack[] = [
-  { id: "tidal-drum-machines", title: "Drum machines", description: "Classic drum machines, used with .bank()" },
+  { id: DRUM_MACHINES_TAG, title: "Drum machines", description: "Classic drum machines, used with .bank()" },
   { id: "Dirt-Samples", title: "Dirt Samples", description: "The standard Tidal sample set (bd, sd, hh, ...)" },
   { id: "piano", title: "Piano", description: "Multi-sampled grand piano" },
   { id: "vcsl", title: "VCSL", description: "Orchestral and world percussion" },
@@ -23,10 +29,39 @@ export const SAMPLE_PACKS: SamplePack[] = [
   { id: "mridangam", title: "Mridangam", description: "South Indian percussion" },
 ].map((pack) => ({ ...pack, url: `${PACK_BASE}/${pack.id}.json` }));
 
-/** Registers every pack's sounds. Audio files load lazily on first use. */
-export async function registerSamplePacks(): Promise<number> {
-  const results = await Promise.allSettled(SAMPLE_PACKS.map((pack) => samples(pack.url)));
-  return results.filter((r) => r.status === "rejected").length;
+export interface PackStatus {
+  loading: boolean;
+  /** Packs whose list of sounds could not be fetched */
+  failed: SamplePack[];
+}
+
+let packStatus: PackStatus = { loading: true, failed: [] };
+const packStatusListeners = new Set<() => void>();
+
+export const getPackStatus = () => packStatus;
+
+export function subscribeToPackStatus(listener: () => void) {
+  packStatusListeners.add(listener);
+  return () => {
+    packStatusListeners.delete(listener);
+  };
+}
+
+function setPackStatus(status: PackStatus) {
+  packStatus = status;
+  packStatusListeners.forEach((listener) => listener());
+}
+
+/**
+ * Registers the sounds of every pack, or of those given, and returns how many
+ * packs failed. Audio files load lazily on first use.
+ */
+export async function registerSamplePacks(packs = SAMPLE_PACKS): Promise<number> {
+  setPackStatus({ ...packStatus, loading: true });
+  const results = await Promise.allSettled(packs.map((pack) => samples(pack.url, undefined, { tag: pack.id })));
+  const failed = packs.filter((_, index) => results[index].status === "rejected");
+  setPackStatus({ loading: false, failed });
+  return failed.length;
 }
 
 /** Lists every audio file URL a pack refers to */
@@ -83,7 +118,7 @@ export function registerSampleFolder(folder: SampleFolder): number {
   for (const [name, files] of Object.entries(folder.sounds)) {
     map[name] = files.map(fileUrl);
   }
-  samples(map, "");
+  samples(map, "", { tag: FOLDER_TAG + folder.path });
   return Object.keys(map).length;
 }
 

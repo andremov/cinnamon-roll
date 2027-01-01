@@ -75,6 +75,8 @@ interface AgentPanelProps {
   getSelection: () => CodeReference | null;
   /** Called when the assistant finishes a turn, since it may have changed files */
   onTurnEnd: () => void;
+  /** Brings the open patterns up to date with their files, so that a message describes them as they are */
+  checkFiles: () => Promise<void>;
 }
 
 interface Item {
@@ -226,6 +228,8 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
   const chatIdRef = useRef(chatId);
   const itemsRef = useRef(items);
   const busyRef = useRef(false);
+  /** The message whose turn is running, or null */
+  const runningRef = useRef<Message | null>(null);
   const queueRef = useRef(queue);
   const stderrRef = useRef<string[]>([]);
   const listRef = useRef<HTMLDivElement>(null);
@@ -275,6 +279,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
 
   /** Ends the running turn and shows what it changed */
   const finish = useCallback(() => {
+    runningRef.current = null;
     setWorking(false);
     const edits = propsRef.current.editor.endTurn();
     update((prev) => [
@@ -325,13 +330,19 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
 
   /** Sends a message to the chat on show, which must not be busy */
   const deliver = useCallback(
-    async ({ text, references, documentId }: Message) => {
+    async (message: Message) => {
+      const { text, references, documentId } = message;
       add("user", text, references);
       goToEnd();
       setWorking(true);
+      runningRef.current = message;
       stderrRef.current = [];
       save();
       try {
+        // The turn before may have changed files that the editor has yet to reload
+        await propsRef.current.checkFiles();
+        // Stopped in the meantime
+        if (runningRef.current !== message) return;
         const chat = chatIdRef.current;
         const context = propsRef.current.editor.beginTurn(chat, documentId);
         const model = getAssistantModel();
@@ -438,6 +449,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
         const detail = stderrRef.current.join("\n");
         add("error", detail ? `Claude Code stopped unexpectedly.\n${detail}` : "Claude Code stopped unexpectedly.");
         save();
+        propsRef.current.onTurnEnd();
       }),
     ];
     return () => {
@@ -525,6 +537,8 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     abandon();
     add("note", "Stopped");
     await Promise.all([save(), agentStop()]);
+    // It may have changed files before it was stopped
+    propsRef.current.onTurnEnd();
   }, [add, abandon, save]);
 
   /**

@@ -3,8 +3,11 @@
 //! Pattern code is arbitrary JavaScript and can call any command here, so no
 //! command takes a free-form path on trust. Files are only readable or
 //! writable inside the workspace folder, or at a path the user picked in a
-//! native dialog during this session. Folder choices are made and persisted
-//! on this side, never supplied by the webview.
+//! native dialog during this session. In the workspace only pattern files can
+//! be written, since other programs act on the settings and scripts they find
+//! in a folder. Recordings are written to the app's own folder under names
+//! made on this side, and leave it only through a save dialog. Folder choices
+//! are made and persisted on this side, never supplied by the webview.
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
@@ -22,6 +25,8 @@ use tauri_plugin_dialog::DialogExt;
 mod agent;
 mod closing;
 mod control;
+mod files;
+mod recording;
 mod threads;
 mod titlebar;
 
@@ -120,6 +125,21 @@ fn has_extension(path: &Path, allowed: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
+/// Like `check_allowed`, for writing: a file the user did not pick in a dialog
+/// has to be a pattern
+fn check_writable(state: &AppState, path: &str) -> CmdResult<PathBuf> {
+    let path = check_allowed(state, path)?;
+    if state.granted.lock().unwrap().contains(&path) {
+        return Ok(path);
+    }
+    // On Windows `settings.json:a.js` is a hidden stream of settings.json
+    let stream = cfg!(windows) && path.file_name().is_some_and(|name| name.to_string_lossy().contains(':'));
+    if stream || !has_extension(&path, &PATTERN_EXTENSIONS) {
+        return Err(format!("{} is not a pattern file, so it was not written", path.display()));
+    }
+    Ok(path)
+}
+
 // --------------------------------------------------------------- workspace
 
 #[derive(Serialize)]
@@ -198,7 +218,7 @@ async fn read_text(path: String, state: State<'_, AppState>) -> CmdResult<String
 
 #[tauri::command]
 async fn write_text(path: String, content: String, state: State<'_, AppState>) -> CmdResult<()> {
-    let path = check_allowed(&state, &path)?;
+    let path = check_writable(&state, &path)?;
     fs::write(&path, content).map_err(err("Could not write file"))
 }
 
@@ -229,6 +249,9 @@ async fn save_file_dialog(
     content: String,
     suggested_name: String,
 ) -> CmdResult<Option<String>> {
+    // Only the name, so that the dialog opens in the workspace and not in a
+    // folder that pattern code chose
+    let suggested_name = Path::new(&suggested_name).file_name().unwrap_or_default().to_string_lossy();
     let mut dialog = app
         .dialog()
         .file()
@@ -464,45 +487,6 @@ async fn remove_sample_folder(app: AppHandle, state: State<'_, AppState>, path: 
 
 // ------------------------------------------------------------------- audio
 
-#[tauri::command]
-async fn pick_recording_path(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    suggested_name: String,
-) -> CmdResult<Option<String>> {
-    let Some(picked) = app
-        .dialog()
-        .file()
-        .set_title("Save Recording")
-        .set_file_name(suggested_name)
-        .add_filter("WAV audio", &["wav"])
-        .blocking_save_file()
-    else {
-        return Ok(None);
-    };
-    let path = normalize(&picked.into_path().map_err(err("Unusable file"))?);
-    state.granted.lock().unwrap().insert(path.clone());
-    Ok(Some(path.display().to_string()))
-}
-
-/// Writes a recording to a path returned by `pick_recording_path`. The audio
-/// is the raw request body and the path travels in the `file-path` header,
-/// percent-encoded.
-#[tauri::command(async)]
-fn write_recording(state: State<'_, AppState>, request: tauri::ipc::Request<'_>) -> CmdResult<()> {
-    let encoded = request
-        .headers()
-        .get("file-path")
-        .and_then(|value| value.to_str().ok())
-        .ok_or("Missing file-path header")?;
-    let path = percent_decode_str(encoded).decode_utf8().map_err(err("Bad file path"))?;
-    let path = check_allowed(&state, &path)?;
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err("Expected a binary body".into());
-    };
-    fs::write(&path, bytes).map_err(err("Could not write recording"))
-}
-
 /// Sends one OSC message over UDP, wrapped in a bundle stamped with the time
 /// it should sound so the receiver can schedule it precisely.
 #[tauri::command]
@@ -549,6 +533,7 @@ pub fn run() {
         .manage(control::Control::default())
         .manage(agent::Agent::default())
         .manage(closing::Closing::default())
+        .manage(recording::Recordings::default())
         .on_window_event(closing::on_window_event)
         .setup(|app| {
             let handle = app.handle().clone();
@@ -583,6 +568,10 @@ pub fn run() {
             write_text,
             open_file_dialog,
             save_file_dialog,
+            files::read_text_if_exists,
+            files::rename_file,
+            files::duplicate_file,
+            files::delete_file,
             sample_library_info,
             sample_cache_lookup,
             sample_cache_store,
@@ -591,8 +580,11 @@ pub fn run() {
             list_sample_folders,
             pick_sample_folder,
             remove_sample_folder,
-            pick_recording_path,
-            write_recording,
+            recording::recording_start,
+            recording::recording_append,
+            recording::recording_finish,
+            recording::recording_save,
+            recording::recording_recover,
             send_osc,
             titlebar::window_controls,
             titlebar::set_title_bar_theme,
@@ -619,4 +611,33 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_only_patterns_unless_the_file_was_picked() {
+        let root = std::env::temp_dir().join("workspace");
+        let picked = std::env::temp_dir().join("elsewhere").join("notes.txt");
+        let state = AppState::default();
+        state.settings.lock().unwrap().workspace = Some(root.clone());
+        state.granted.lock().unwrap().insert(picked.clone());
+        let writable = |path: PathBuf| check_writable(&state, path.to_str().unwrap()).is_ok();
+
+        assert!(writable(root.join("song.strudel")));
+        assert!(writable(root.join("deep").join("song.JS")));
+        assert!(writable(picked.clone()));
+
+        assert!(!writable(root.join(".claude").join("settings.json")));
+        assert!(!writable(root.join("run.bat")));
+        assert!(!writable(root.join("no-extension")));
+        assert!(!writable(root.join("song.js").join("..").join("run.bat")));
+        assert!(!writable(picked.with_file_name("other.strudel")));
+        if cfg!(windows) {
+            assert!(!writable(root.join("settings.json:a.js")));
+            assert!(!writable(root.join("settings.json::$DATA")));
+        }
+    }
 }

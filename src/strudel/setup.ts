@@ -10,6 +10,7 @@ import * as codemirror from "@strudel/codemirror";
 import { createOscScope } from "./osc";
 import { installSampleCache } from "./sampleCache";
 import { registerSampleFolders, registerSamplePacks, SAMPLE_PACKS } from "./samples";
+import { isSoundName } from "./sounds";
 
 // Must run before Strudel fetches anything so every sample request is cached
 installSampleCache();
@@ -77,6 +78,6 @@ export async function listMidiOutputs(): Promise<string[]> {
 export function listSounds(filter = ""): string[] {
   const needle = filter.toLowerCase();
   return Object.keys(webaudio.soundMap.get())
-    .filter((name) => name.toLowerCase().includes(needle))
+    .filter((name) => isSoundName(name) && name.toLowerCase().includes(needle))
     .sort();
 }

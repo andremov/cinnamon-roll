@@ -26,8 +26,12 @@ COMMANDS
                       With an argument, load that code first.
   stop                Stop playback
   logs [count]        Print recent console lines (default 30)
-  open <path>         Load a file into the editor, discarding unsaved edits
-  save                Write the editor contents back to the open file
+  open <path>         Load a file into the editor as it is on disk. Refused if
+                      the file is open with unsaved edits; save those first.
+                      --discard before the path drops them instead. The app's
+                      own assistant cannot use it.
+  save                Write the editor contents back to the open file. Fails if
+                      something else has changed the file since it was opened.
   sounds [filter]     List sound names, optionally only those containing filter
   help                Show this text
 
@@ -113,6 +117,16 @@ fn absolute(path: &str) -> String {
     std::path::absolute(path).map(|p| p.display().to_string()).unwrap_or_else(|_| path.to_string())
 }
 
+/// What `open` was asked to do: a path, with `--discard` on either side of it
+fn open_args(args: &[String]) -> Option<Value> {
+    let (flags, paths): (Vec<&String>, Vec<&String>) = args.iter().partition(|arg| *arg == "--discard");
+    match paths[..] {
+        // Anything else that looks like an option is a mistake, not a file
+        [path] if !path.starts_with("--") => Some(json!({ "path": absolute(path), "discard": !flags.is_empty() })),
+        _ => None,
+    }
+}
+
 /// Turns the app's JSON answer into the text a person or agent reads
 fn render(command: &str, value: &Value) -> String {
     let text = |key: &str| value[key].as_str().unwrap_or_default().to_string();
@@ -174,7 +188,7 @@ fn run() -> Result<ExitCode, String> {
             };
             json!({ "count": count })
         }
-        ("open", Some(path)) => json!({ "path": absolute(path) }),
+        ("open", _) => open_args(&args[1..]).ok_or("Usage: strudel open [--discard] <path>")?,
         ("sounds", filter) => json!({ "filter": filter.unwrap_or_default() }),
         _ => return Err(format!("Unknown or incomplete command. Run `strudel help`.")),
     };
@@ -195,4 +209,32 @@ fn main() -> ExitCode {
         eprintln!("error: {message}");
         ExitCode::from(2)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::open_args;
+
+    fn args(words: &[&str]) -> Vec<String> {
+        words.iter().map(|word| word.to_string()).collect()
+    }
+
+    #[test]
+    fn opens_without_discarding_unless_told_to() {
+        let plain = open_args(&args(&["beat.js"])).unwrap();
+        assert_eq!(plain["discard"], false);
+        assert!(plain["path"].as_str().unwrap().ends_with("beat.js"));
+        for words in [["--discard", "beat.js"], ["beat.js", "--discard"]] {
+            let forced = open_args(&args(&words)).unwrap();
+            assert_eq!(forced["discard"], true);
+            assert_eq!(forced["path"], plain["path"]);
+        }
+    }
+
+    #[test]
+    fn refuses_to_guess_which_file_to_open() {
+        for words in [&[][..], &["--discard"], &["a.js", "b.js"], &["--force", "a.js"], &["--force"]] {
+            assert!(open_args(&args(words)).is_none(), "{words:?}");
+        }
+    }
 }

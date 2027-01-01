@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type RefObject } from "react";
 import { confirm } from "../components/ConfirmDialog";
 import type { EditorHandle, EvalError } from "../components/Editor";
+import { toEditorLines as normalize } from "@/lib/lineEndings";
 import { startersFor } from "@/lib/starters";
 import { isDirty, type OpenDocument, type useWorkspace } from "./useWorkspace";
 
@@ -42,8 +43,6 @@ type Args = Record<string, unknown>;
 const SESSION = crypto.randomUUID();
 /** Longer code is left for the assistant to ask for */
 const MAX_CONTEXT_CODE = 20_000;
-
-const normalize = (code: string) => code.replace(/\r\n?/g, "\n");
 
 // Everything the assistant does to the patterns. During a turn, the `strudel`
 // commands that come from its chat act on the tab the turn started in, and what
@@ -197,17 +196,29 @@ export function useAssistantEditor(options: AssistantEditorOptions) {
       },
       open: async (args: Args) => {
         if (typeof args.path !== "string") throw new Error("Missing path");
-        const turn = typeof args.chat === "string" ? turnRef.current : null;
-        if (typeof args.chat === "string" && turn?.chat !== args.chat) throw new Error("The person stopped this turn");
-        await optionsRef.current.workspace.forceOpen(args.path);
+        const fromAssistant = typeof args.chat === "string";
+        const turn = fromAssistant ? turnRef.current : null;
+        const checkWanted = () => {
+          if (fromAssistant && (!turn || turn.chat !== args.chat || turnRef.current !== turn)) {
+            throw new Error("The person stopped this turn");
+          }
+        };
+        checkWanted();
+        const discard = args.discard === true;
+        // Edits may be the person's, and only they can decide to lose them
+        if (fromAssistant && discard) {
+          throw new Error("The assistant cannot discard unsaved edits. Open the file without --discard, or ask the person.");
+        }
+        const documentId = await optionsRef.current.workspace.openFromDisk(args.path, { discard, checkWanted });
         if (turn) {
-          const opened = getDocument();
-          turn.documentId = opened.id;
+          turn.documentId = documentId;
           turn.seen = null;
         }
         return { file: args.path };
       },
-      save: async (args: Args) => ({ file: await optionsRef.current.workspace.saveCurrent(targetOf(args).target.id) }),
+      save: async (args: Args) => ({
+        file: await optionsRef.current.workspace.saveWithoutAsking(targetOf(args).target.id),
+      }),
     };
   }, [getDocument, play, write]);
 

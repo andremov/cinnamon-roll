@@ -1,0 +1,143 @@
+// Mounts the editor with the real Strudel packages. An upgrade that changes what
+// the editor relies on should fail here, since Strudel has no types to check.
+import "../test/webAudio";
+import { act, render, waitFor } from "@testing-library/react";
+import { undo } from "@codemirror/commands";
+import { EditorView } from "@codemirror/view";
+import { codemirrorSettings } from "@strudel/codemirror";
+import { createRef } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { Editor, type EditorHandle } from "./Editor";
+
+const props = {
+  onCodeChange: vi.fn(),
+  onPlayingChange: vi.fn(),
+  onPlayedCodeChange: vi.fn(),
+  onEvalError: vi.fn(),
+  onAskAboutSelection: vi.fn(),
+};
+
+const FIRST = 's("sawtooth sine")';
+
+function mount(code = FIRST) {
+  const ref = createRef<EditorHandle>();
+  const { container } = render(<Editor ref={ref} initialDocument={{ id: "first", code }} {...props} />);
+  const view = EditorView.findFromDOM(container.querySelector<HTMLElement>(".cm-editor")!)!;
+  return { editor: ref.current!, view, container };
+}
+const play = (editor: EditorHandle, code: string, id: string | null = "first") => act(() => editor.play(code, id));
+
+beforeEach(() => {
+  Object.values(props).forEach((mock) => mock.mockReset());
+  // No sample pack has any sounds, and the synths are enough here
+  vi.stubGlobal("fetch", async () => new Response("{}"));
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+it("starts on the document it is given, and reports edits", () => {
+  const { editor, view } = mount();
+  expect(editor.getCode()).toBe(FIRST);
+  view.dispatch({ changes: { from: 0, insert: "// " } });
+  expect(editor.getCode()).toBe(`// ${FIRST}`);
+  expect(props.onCodeChange).toHaveBeenLastCalledWith(`// ${FIRST}`);
+  editor.setCode("first", "silence");
+  expect(editor.getCode()).toBe("silence");
+});
+
+it("keeps the undo history and cursor of each document", () => {
+  const { editor, view } = mount();
+  view.dispatch({ changes: { from: 0, insert: "// " }, selection: { anchor: 2 }, userEvent: "input" });
+  editor.showDocument("second", "silence");
+  expect(editor.getCode()).toBe("silence");
+  // There is nothing to undo in a document that was just opened
+  undo(view);
+  expect(editor.getCode()).toBe("silence");
+
+  editor.showDocument("first", `// ${FIRST}`);
+  expect(view.state.selection.main.head).toBe(2);
+  undo(view);
+  expect(editor.getCode()).toBe(FIRST);
+});
+
+it("plays good code, and says which code is playing", async () => {
+  const { editor } = mount();
+  expect(await play(editor, FIRST)).toBeNull();
+  expect(props.onPlayedCodeChange).toHaveBeenLastCalledWith(FIRST);
+  expect(props.onPlayingChange).toHaveBeenLastCalledWith(true);
+  expect(editor.now()).toEqual(expect.any(Number));
+  await act(async () => editor.stop());
+  expect(props.onPlayingChange).toHaveBeenLastCalledWith(false);
+});
+
+it("reports an error, and clears it when the code works again", async () => {
+  const { editor } = mount();
+  await play(editor, FIRST);
+  expect(await play(editor, "s(")).toMatch(/unexpected token/i);
+  expect(props.onEvalError).toHaveBeenLastCalledWith({ documentId: "first", message: expect.any(String) });
+  expect(props.onPlayedCodeChange).toHaveBeenLastCalledWith(FIRST);
+  expect(await play(editor, "missing()", "other")).toContain("missing is not defined");
+  expect(props.onEvalError).toHaveBeenLastCalledWith({ documentId: "other", message: expect.any(String) });
+  await play(editor, FIRST);
+  expect(props.onEvalError).toHaveBeenLastCalledWith(null);
+});
+
+it("reads and sets the tempo of the scheduler", async () => {
+  const { editor } = mount();
+  editor.setCps(0.75);
+  expect(editor.getCps()).toBe(0.75);
+  await play(editor, `setcps(0.6)\n${FIRST}`);
+  expect(editor.getCps()).toBe(0.6);
+});
+
+it("shows visuals and sliders only in the document that plays", async () => {
+  const code = 's("sine").gain(slider(0.5))._punchcard()';
+  const { editor, container } = mount(code);
+  const marks = () => [container.querySelectorAll(".cm-slider").length, container.querySelectorAll(".cm-editor canvas").length];
+  await play(editor, code);
+  expect(marks()).toEqual([1, 1]);
+  editor.showDocument("second", "silence");
+  expect(marks()).toEqual([0, 0]);
+});
+
+it("shows the marks of a document that was run from elsewhere once it is opened", async () => {
+  const { editor, container } = mount("silence");
+  const code = 's("sine").gain(slider(0.5))._punchcard()';
+  expect(await play(editor, code, "second")).toBeNull();
+  expect(editor.getCode()).toBe("silence");
+  expect(container.querySelector(".cm-slider")).toBeNull();
+  editor.showDocument("second", code);
+  expect(container.querySelectorAll(".cm-slider")).toHaveLength(1);
+  expect(container.querySelectorAll(".cm-editor canvas")).toHaveLength(1);
+});
+
+it("highlights the notes that are playing", async () => {
+  const { editor, container } = mount('s("sine")');
+  await play(editor, 's("sine")');
+  await waitFor(() => {
+    const mark = [...container.querySelectorAll<HTMLElement>(".cm-line span[style]")].find((span) =>
+      span.style.outline.includes("solid")
+    );
+    expect(mark?.textContent).toBe("sine");
+  });
+});
+
+it("applies settings and remembers them", () => {
+  const { editor, container } = mount();
+  editor.updateSettings({ isLineNumbersDisplayed: false, fontSize: 21 });
+  expect(container.querySelector(".cm-lineNumbers")).toBeNull();
+  expect(container.querySelector<HTMLElement>(".cm-editor")!.parentElement!.style.fontSize).toBe("21px");
+  expect(codemirrorSettings.get()).toMatchObject({ isLineNumbersDisplayed: false, fontSize: 21 });
+  editor.updateSettings({ isLineNumbersDisplayed: true });
+  expect(container.querySelector(".cm-lineNumbers")).not.toBeNull();
+});
+
+it("inserts a sound where the cursor is, as one step to undo", () => {
+  const { editor, view } = mount('s("sine ")');
+  view.dispatch({ selection: { anchor: 8 } });
+  editor.insertSound({ name: "RolandTR808_bd", machine: { bank: "RolandTR808", part: "bd" } }, 1);
+  expect(editor.getCode()).toBe('s("sine RolandTR808_bd:1")');
+  expect(view.state.selection.main.head).toBe('s("sine RolandTR808_bd:1'.length);
+  undo(view);
+  expect(editor.getCode()).toBe('s("sine ")');
+});
