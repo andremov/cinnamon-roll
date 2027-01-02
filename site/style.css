@@ -171,6 +171,11 @@ h1 {
   font-weight: 500;
 }
 
+.thanks:not(:empty) {
+  margin-top: 1.25rem;
+  font-weight: 500;
+}
+
 .demo {
   position: relative;
   padding-bottom: 3rem;
@@ -243,18 +248,21 @@ dd {
   font-size: 1rem;
 }
 
-/* Assistant */
-.claude {
+/* Assistant, and ways to help */
+.claude,
+.support {
   background: var(--plate);
 }
-.claude .wrap {
+.claude .wrap,
+.support .wrap {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 2.5rem clamp(2.5rem, 7vw, 6rem);
   align-items: end;
   padding-block: clamp(3.5rem, 7vw, 5.5rem);
 }
-.claude p {
+.claude p,
+.support p {
   max-width: 34em;
   margin-top: 1.1rem;
 }
@@ -328,6 +336,7 @@ footer .wrap {
 @media (max-width: 56rem) {
   .reasons,
   .claude .wrap,
+  .support .wrap,
   .try,
   footer .wrap {
     grid-template-columns: minmax(0, 1fr);

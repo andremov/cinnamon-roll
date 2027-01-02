@@ -153,6 +153,13 @@ fetch("https://api.github.com/repos/andremov/cinnamon-roll/releases/latest")
   .then((release) => {
     const installer = release.assets.find(({ name }) => name.endsWith("-setup.exe"));
     if (!installer) return;
-    for (const link of document.querySelectorAll("[data-download]")) link.href = installer.browser_download_url;
+    for (const link of document.querySelectorAll("[data-download]")) {
+      link.href = installer.browser_download_url;
+      // The page stays open during a direct download, so there is room for a word
+      link.addEventListener("click", () => {
+        link.closest(".get").nextElementSibling.innerHTML =
+          'Your download is starting. If you end up using it a lot, <a href="#support">here is how to help</a>.';
+      });
+    }
   })
   .catch(() => {});

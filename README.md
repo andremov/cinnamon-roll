@@ -46,6 +46,12 @@ New to Strudel? Start with [its tutorial](https://strudel.cc/workshop/getting-st
 
 Cinnamon Roll is unofficial and not affiliated with the Strudel project.
 
+## Support
+
+Cinnamon Roll is free, and there is no paid version. If you like it, star the repo, [report what breaks](https://github.com/andremov/cinnamon-roll/issues), or show it to someone else who live-codes.
+
+It is built on Strudel. [Strudel and TidalCycles have their own fund](https://opencollective.com/tidalcycles), which pays for work on both.
+
 ## License
 
 Copyright (C) 2024 Cinnamon Roll Contributors.

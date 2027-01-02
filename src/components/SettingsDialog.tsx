@@ -13,7 +13,7 @@ import { setAutoSave, useAutoSave } from "@/lib/autoSave";
 import { getLiveUpdate, setLiveUpdate } from "@/lib/liveUpdate";
 import { cn } from "@/lib/utils";
 import { APP_THEMES, editorSettingsFor, getAppTheme, setAppTheme, type AppTheme } from "../theme";
-import { isTauri } from "../native";
+import { isTauri, openUrl } from "../native";
 import { checkForUpdate, useUpdateState } from "../updates";
 import { getAudioDeviceName, listAudioDevices, listMidiOutputs, setAudioDevice } from "../strudel/setup";
 import { SamplesPanel } from "./SamplesPanel";
@@ -43,11 +43,14 @@ interface SettingsDialogProps {
   log: Log;
 }
 
-const SECTIONS = ["Playback", "Audio", "Samples", "MIDI and OSC", "Assistant", "Appearance", "Updates"] as const;
+const SECTIONS = ["Playback", "Audio", "Samples", "MIDI and OSC", "Assistant", "Appearance", "Updates", "Support"] as const;
 type Section = (typeof SECTIONS)[number];
 
 const MIN_FONT_SIZE = 10;
 const MAX_FONT_SIZE = 32;
+
+/** The README's section, so that installed copies always lead to the current ways to help */
+const SUPPORT_URL = "https://github.com/andremov/cinnamon-roll#support";
 
 /** Stands for the system's default output, since a select item cannot have an empty value */
 const DEFAULT_DEVICE = "default-device";
@@ -351,8 +354,22 @@ function UpdateSettings({ onInstall }: { onInstall: () => void }) {
   );
 }
 
+function SupportSettings({ log }: { log: Log }) {
+  const open = () => openUrl(SUPPORT_URL).catch((err) => log(`Could not open the page: ${err}`, "error"));
+
+  return (
+    <SettingsGroup title="Support Cinnamon Roll">
+      <SettingsText>
+        Cinnamon Roll is free, and there is no paid version. If you use it a lot, there are a few ways to help it along.
+      </SettingsText>
+      <Button onClick={open}>See How to Help</Button>
+      <SettingsNote>Opens the project's page in your browser.</SettingsNote>
+    </SettingsGroup>
+  );
+}
+
 // Everything that is set up once and then left alone: playback, audio output, the
-// sample library, MIDI and OSC, the assistant, how the app and its editor look, and updates
+// sample library, MIDI and OSC, the assistant, how the app and its editor look, updates, and how to help
 export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstallUpdate, log }: SettingsDialogProps) {
   const [section, setSection] = useState<Section>("Playback");
 
@@ -401,6 +418,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstal
             {section === "Assistant" && <AssistantSettings />}
             {section === "Appearance" && <AppearanceSettings onChange={onEditorSettingsChange} />}
             {section === "Updates" && <UpdateSettings onInstall={onInstallUpdate} />}
+            {section === "Support" && <SupportSettings log={log} />}
           </div>
         </div>
       </DialogContent>
