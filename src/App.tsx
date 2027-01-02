@@ -270,7 +270,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="grid h-full grid-rows-[46px_minmax(0,1fr)_26px]">
+    <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[46px_minmax(0,1fr)_26px]">
       <TopBar
         playing={playing}
         recording={recording}
