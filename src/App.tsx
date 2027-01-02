@@ -227,6 +227,7 @@ export default function App() {
   const menuActions = {
     newFile: workspace.newFile,
     openFile: workspace.openFile,
+    importFiles: workspace.importFiles,
     openFolder: workspace.openFolder,
     openPath: workspace.openPath,
     renameFile: setRenaming,

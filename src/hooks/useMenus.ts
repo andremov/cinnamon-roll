@@ -6,6 +6,7 @@ import { baseName, closeWindow, isMac, isTauri } from "../native";
 export interface MenuActions {
   newFile: () => void;
   openFile: () => void;
+  importFiles: () => void;
   openFolder: () => void;
   openPath: (path: string) => void;
   /** Starts typing a new name in the file tree */
@@ -111,6 +112,7 @@ export function useMenus(actions: MenuActions, { assistant }: { assistant: boole
           newPattern,
           { label: "Open File...", shortcut: "Ctrl+O", run: run("openFile") },
           openFolder,
+          { label: "Import MIDI or Sheet Music...", run: run("importFiles") },
           { label: "Close Tab", shortcut: "Ctrl+W", run: run("closeTab") },
           "separator",
           { label: "Save", shortcut: "Ctrl+S", run: run("save"), boundByWindow: true },

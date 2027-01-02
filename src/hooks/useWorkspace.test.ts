@@ -452,3 +452,25 @@ describe("renaming and deleting", () => {
     expect(app.names()).toEqual(["a.js"]);
   });
 });
+
+test("imports music files as unsaved patterns, and says which one it could not read", async () => {
+  const workspace = await startWorkspace();
+  // The files of jsdom cannot be read
+  const file = (name: string, text: string) => ({ name, arrayBuffer: async () => new TextEncoder().encode(text).buffer });
+  const files = [file("tune.abc", "K:C\nCDEF|"), file("notes.txt", "hello")];
+  const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
+    Object.defineProperty(this, "files", { value: files });
+    this.onchange!(new Event("change"));
+  });
+  await act(() => workspace.now.importFiles());
+  expect(click).toHaveBeenCalledOnce();
+  // The untouched pattern from the start has made way for it
+  expect(workspace.names()).toEqual(["tune.strudel"]);
+  expect(workspace.editor.code()).toContain("// Imported from tune.abc");
+  expect(workspace.now.activeDocument.path).toBeNull();
+  expect(isDirty(workspace.now.activeDocument)).toBe(true);
+  expect(workspace.logs.slice(-2)).toEqual([
+    "Imported tune.abc",
+    "Could not import notes.txt: This is not a MIDI, MusicXML or ABC file",
+  ]);
+});

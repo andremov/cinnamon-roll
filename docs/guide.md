@@ -12,11 +12,23 @@ Cinnamon Roll was called Strudel Desktop until version 0.2.1.
 - **Updates while playing.** Ctrl+Enter applies edits without restarting the pattern. Settings > Playback > Update while playing applies them on its own, half a second after you stop typing.
 - **Looks after your edits.** Settings > Playback > Save files automatically saves each file a second after you edit it. It is off to begin with. Unsaved edits, including patterns that were never saved to a file, come back if the app closes unexpectedly.
 - **Finds sounds.** The Sounds tab of the sidebar (Ctrl+Shift+U) lists every drum machine, sample, synth and folder sound. Search it, click a sound to hear it, and step through its variations. Click a heading to collapse or expand its group. Insert puts the sound in the code at the cursor: only its name inside a string, or a whole `s("...")` elsewhere. From the keyboard, the up and down arrows pick a sound, Enter plays it, Shift+Enter inserts it and Escape clears the search. In the list itself, left and right change the variation. Previews leave the playing pattern alone and are not recorded.
+- **Imports music from other programs.** File > Import MIDI or Sheet Music turns MIDI (`.mid`), MusicXML (`.musicxml`, `.xml`, `.mxl`) and ABC (`.abc`) files into patterns, each in a new tab. See [Importing](#importing).
 - **Keeps samples on disk.** Every sound is saved to a library folder the first time it plays and loads from there afterwards. Whole packs can be downloaded under Settings > Samples, and your own sample folders can be added.
 - **Talks to other gear.** `.midi()` sends MIDI, and `.osc()` sends OSC over UDP directly, with no bridge program.
 - **Has its own volume.** The slider in the top bar sets how loud patterns and previews are, and the button beside it mutes them. In a narrow window, a volume button opens both. It is remembered between launches. Recordings are made at full level whatever it is set to, and MIDI and OSC are not affected.
 - **Records.** The record button captures the master output to a WAV file. The audio is written to disk as it plays, so cancelling the save dialog or a crash does not lose it.
 - **Shares its sound.** Sharing the window in Discord and similar apps shares what is playing too. WebView2 normally plays audio from a process those apps miss, so `additionalBrowserArgs` in `tauri.conf.json` turns its `AudioServiceOutOfProcess` feature off. A WebView2 update could stop honouring that.
+
+## Importing
+
+An imported file becomes ordinary Strudel code to edit and save. The file itself is not changed. One cycle is one bar, and each instrument is a pattern of its own, so putting `_` in front of a `$:` mutes that instrument.
+
+- **Sounds** are picked from the sample packs and synths to suit each instrument, and drums play on a TR-909. Change `.s(...)` or `.bank(...)` to use something else.
+- **Notes from a MIDI file** are moved onto a grid, down to 32nd notes and triplets when they were played by hand. How hard notes were hit becomes one `.gain()` for each instrument. Pedals, pitch bends and other controllers are left out.
+- **Tempo** stays the same throughout. If it changes in the file, MIDI uses the main tempo and sheet music the first one.
+- **Repeats** and numbered endings are played out. Jumps such as D.C. and Coda are not, and ornaments, dynamics and lyrics are left out.
+
+Scans, PDFs and audio files cannot be imported. Notation programs such as MuseScore export MusicXML, and can open files that are not listed here.
 
 ## Recording
 

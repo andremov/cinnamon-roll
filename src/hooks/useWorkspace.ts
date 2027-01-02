@@ -17,6 +17,7 @@ import {
   writeText,
   type DirEntry,
 } from "../native";
+import { importMusic, pickMusicFiles } from "../import";
 import { useAutoSave } from "@/lib/autoSave";
 import { toEditorLines, toFileLines } from "@/lib/lineEndings";
 
@@ -229,13 +230,10 @@ export function useWorkspace(options: WorkspaceOptions) {
     [commit]
   );
 
-  /** Shows a file's content in a tab, or the tab that already has the file open if there is one */
-  const show = useCallback(
-    (path: string, content: string) => {
+  /** Adds a document in a tab of its own and shows it */
+  const addTab = useCallback(
+    (opened: OpenDocument) => {
       const { documents } = tabsRef.current;
-      const existing = documents.find((document) => samePath(document.path, path));
-      if (existing) return activate(existing.id);
-      const opened = newDocument(path, content);
       // An untouched new pattern makes way for the file, as it holds nothing to lose
       const untouched = (document: OpenDocument) =>
         document.path === null && document.code === optionsRef.current.blankCode;
@@ -243,7 +241,17 @@ export function useWorkspace(options: WorkspaceOptions) {
       optionsRef.current.showDocument(opened.id, opened.code);
       for (const document of documents.filter(untouched)) optionsRef.current.closeDocument(document.id);
     },
-    [activate, commit]
+    [commit]
+  );
+
+  /** Shows a file's content in a tab, or the tab that already has the file open if there is one */
+  const show = useCallback(
+    (path: string, content: string) => {
+      const existing = findDocument(path);
+      if (existing) return activate(existing.id);
+      addTab(newDocument(path, content));
+    },
+    [activate, addTab, findDocument]
   );
 
   /** The tab and its file agree again, so saving it automatically is safe */
@@ -453,6 +461,20 @@ export function useWorkspace(options: WorkspaceOptions) {
     optionsRef.current.log(`Opened ${baseName(opened.path)}`);
     if (existing) await checkDocument(existing.id);
   }, [checkDocument, findDocument, show]);
+
+  /** Turns music files from other programs into new patterns, which are not saved anywhere yet */
+  const importFiles = useCallback(async () => {
+    for (const file of await pickMusicFiles()) {
+      try {
+        const code = await importMusic(file.name, new Uint8Array(await file.arrayBuffer()));
+        const name = `${file.name.replace(/\.[^.]+$/, "")}.strudel`;
+        addTab({ ...newDocument(null, code, name), savedCode: optionsRef.current.blankCode });
+        optionsRef.current.log(`Imported ${file.name}`);
+      } catch (err) {
+        optionsRef.current.log(`Could not import ${file.name}: ${errorText(err)}`, "error");
+      }
+    }
+  }, [addTab]);
 
   const newFile = useCallback(() => {
     const { documents } = tabsRef.current;
@@ -754,6 +776,7 @@ export function useWorkspace(options: WorkspaceOptions) {
     deleteFile,
     saveWithoutAsking,
     openFile,
+    importFiles,
     newFile,
     save,
     saveAs,

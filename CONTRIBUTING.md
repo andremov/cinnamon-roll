@@ -36,6 +36,7 @@ The `TAURI_SIGNING_PRIVATE_KEY` repository secret signs updates. Its public half
 
 - `src/components/` holds the UI: the top bar with the menus and playback, the tabs of open patterns, the editor, the console, the settings dialog, and the sidebar on the right that switches between the file tree, the sounds and the assistant. The sidebar and the console can be dragged to resize; `src/hooks/useResizable.tsx` remembers their sizes.
 - `src/strudel/` holds the Strudel setup, the list of sounds and their previews, the sample library, OSC and the recorder.
+- `src/import/` reads MIDI, MusicXML and ABC files. Each format has a reader that produces a `Score`, which `toStrudel.ts` writes as code.
 - `src/updates.ts` checks for new versions and installs them.
 - `src/lib/usage.ts` sends usage data to PostHog for people who agreed to it. The project key is in `src/lib/posthog.ts` for the app and at the top of `site/analytics.js` for the website; nothing is sent where it is empty. Development builds never send any.
 - `src/hooks/useWorkspace.ts` holds the open tabs, and reads and writes their files.
