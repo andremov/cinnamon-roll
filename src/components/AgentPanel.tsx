@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
 import { DEFAULT_MODEL, getAssistantModel } from "@/lib/assistantModel";
+import { reportUsage } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import type { AssistantEditor, PatternEdit } from "../hooks/useAssistantEditor";
 import { EditCard } from "./assistant/EditCard";
@@ -351,6 +352,7 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
           `${context}\n\n${withReferences(text, references)}`,
           model === DEFAULT_MODEL ? null : model
         );
+        void reportUsage("assistant_used");
       } catch (err) {
         abandon();
         add("error", String(err));

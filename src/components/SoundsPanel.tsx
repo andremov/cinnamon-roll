@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Copy, CornerDownLeft, Play, Sea
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Hint } from "@/components/ui/tooltip";
+import { reportUsage } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import { previewSound, stopPreview } from "../strudel/preview";
 import { getPackStatus, registerSamplePacks, subscribeToPackStatus } from "../strudel/samples";
@@ -161,6 +162,7 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
     let problem: string | null = null;
     try {
       await previewSound(sound.key, nextVariation);
+      void reportUsage("sound_previewed");
     } catch (err) {
       problem = err instanceof Error ? err.message : String(err);
     }

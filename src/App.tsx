@@ -12,7 +12,9 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel, type AgentPanelHandle, type CodeReference } from "./components/AgentPanel";
 import { isDirty, useWorkspace } from "./hooks/useWorkspace";
 import { ErrorBar } from "./components/ErrorBar";
+import { UsageBar } from "./components/UsageBar";
 import { useAssistantEnabled } from "./lib/assistantEnabled";
+import { reportUsage } from "./lib/usage";
 import { AssistantEditorContext, useAssistantEditor } from "./hooks/useAssistantEditor";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UnsavedDialog } from "./components/UnsavedDialog";
@@ -181,6 +183,13 @@ export default function App() {
   const { recording, toggle: toggleRecording, isRecording } = useRecorder(log);
 
   useEffect(() => {
+    if (playing) void reportUsage("pattern_played");
+  }, [playing]);
+  useEffect(() => {
+    if (recording) void reportUsage("recording_started");
+  }, [recording]);
+
+  useEffect(() => {
     // A development build would be offered the released version over itself
     if (!import.meta.env.DEV) checkForUpdate({ quiet: true });
   }, []);
@@ -335,6 +344,7 @@ export default function App() {
               onDismiss={() => setHiddenError(evalError)}
             />
           )}
+          <UsageBar />
           {consoleOpen && (
             <>
               {consoleSize.handle}
@@ -365,7 +375,10 @@ export default function App() {
               />
               <SoundsPanel
                 active={sidebarOpen && sidebarTab === "sounds"}
-                onInsert={(sound, n) => editorRef.current?.insertSound(sound, n)}
+                onInsert={(sound, n) => {
+                  editorRef.current?.insertSound(sound, n);
+                  void reportUsage("sound_inserted");
+                }}
                 onOpenSettings={openSettings}
               />
               {assistantEnabled && (

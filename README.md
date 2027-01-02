@@ -42,6 +42,7 @@ New to Strudel? Start with [its tutorial](https://strudel.cc/workshop/getting-st
 - [Guide](docs/guide.md): every feature, with shortcuts and settings
 - [Assistant](docs/assistant.md): what Claude can and cannot do in your folder
 - [Command line](docs/command-line.md): control the app from scripts and coding agents
+- [Privacy](docs/privacy.md): what the app and the website send, and how to turn it off
 - [Contributing](CONTRIBUTING.md): build it, release it, and find your way around the code
 
 Cinnamon Roll is unofficial and not affiliated with the Strudel project.

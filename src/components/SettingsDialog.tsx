@@ -12,6 +12,7 @@ import { setAssistantEnabled, useAssistantEnabled } from "@/lib/assistantEnabled
 import { ASSISTANT_MODELS, setAssistantModel, useAssistantModel } from "@/lib/assistantModel";
 import { setAutoSave, useAutoSave } from "@/lib/autoSave";
 import { getLiveUpdate, setLiveUpdate } from "@/lib/liveUpdate";
+import { setShareUsage, usageAvailable, useShareUsage } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import { APP_THEMES, editorSettingsFor, getAppTheme, setAppTheme, type AppTheme } from "../theme";
 import { isTauri, openUrl } from "../native";
@@ -44,14 +45,16 @@ interface SettingsDialogProps {
   log: Log;
 }
 
-const SECTIONS = ["Playback", "Audio", "Samples", "MIDI and OSC", "Assistant", "Appearance", "Updates", "Support"] as const;
+const SECTIONS = ["Playback", "Audio", "Samples", "MIDI and OSC", "Assistant", "Appearance", "Privacy", "Updates", "Support"] as const;
 type Section = (typeof SECTIONS)[number];
+const SHOWN_SECTIONS = SECTIONS.filter((name) => name !== "Privacy" || usageAvailable);
 
 const MIN_FONT_SIZE = 10;
 const MAX_FONT_SIZE = 32;
 
 /** The README's section, so that installed copies always lead to the current ways to help */
 const SUPPORT_URL = "https://github.com/andremov/cinnamon-roll#support";
+const PRIVACY_URL = "https://github.com/andremov/cinnamon-roll/blob/main/docs/privacy.md";
 
 /** Stands for the system's default output, since a select item cannot have an empty value */
 const DEFAULT_DEVICE = "default-device";
@@ -334,6 +337,24 @@ function AppearanceSettings({ onChange }: { onChange: (settings: Partial<EditorS
   );
 }
 
+function PrivacySettings({ log }: { log: Log }) {
+  const share = useShareUsage();
+  const open = () => openUrl(PRIVACY_URL).catch((err) => log(`Could not open the page: ${err}`, "error"));
+
+  return (
+    <SettingsGroup title="Usage data">
+      <SettingsRow label="Share anonymous usage data">
+        <Switch checked={share === true} onCheckedChange={setShareUsage} />
+      </SettingsRow>
+      <SettingsNote className="mb-2.5">
+        Sends which features you use, with the app's version, system and theme. Your code, file names, folders and chats
+        are never sent.
+      </SettingsNote>
+      <Button onClick={open}>See What Is Sent</Button>
+    </SettingsGroup>
+  );
+}
+
 function UpdateSettings({ onInstall }: { onInstall: () => void }) {
   const update = useUpdateState();
   const [version, setVersion] = useState("");
@@ -392,7 +413,7 @@ function SupportSettings({ log }: { log: Log }) {
 }
 
 // Everything that is set up once and then left alone: playback, audio output, the
-// sample library, MIDI and OSC, the assistant, how the app and its editor look, updates, and how to help
+// sample library, MIDI and OSC, the assistant, how the app and its editor look, usage data, updates, and how to help
 export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstallUpdate, log }: SettingsDialogProps) {
   const [section, setSection] = useState<Section>("Playback");
 
@@ -405,7 +426,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstal
       >
         <nav className="flex flex-col gap-0.5 border-r border-hairline bg-panel px-2 py-4">
           <DialogTitle className="px-2.5 pb-3 text-[15px] leading-normal font-bold">Settings</DialogTitle>
-          {SECTIONS.map((name) => (
+          {SHOWN_SECTIONS.map((name) => (
             <button
               key={name}
               className={cn(
@@ -440,6 +461,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstal
             {section === "MIDI and OSC" && <ConnectionSettings log={log} />}
             {section === "Assistant" && <AssistantSettings />}
             {section === "Appearance" && <AppearanceSettings onChange={onEditorSettingsChange} />}
+            {section === "Privacy" && <PrivacySettings log={log} />}
             {section === "Updates" && <UpdateSettings onInstall={onInstallUpdate} />}
             {section === "Support" && <SupportSettings log={log} />}
           </div>
