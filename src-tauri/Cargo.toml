@@ -1,6 +1,6 @@
 [package]
 name = "cinnamon-roll"
-version = "0.5.0"
+version = "0.6.0"
 description = "A desktop editor for Strudel live-coding patterns"
 authors = ["you"]
 edition = "2021"
