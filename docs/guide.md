@@ -1,0 +1,21 @@
+# Guide
+
+Cinnamon Roll was called Strudel Desktop until version 0.2.1.
+
+## What it does
+
+- **Edits files in place.** Open a folder and its `.strudel` and `.js` patterns appear in the sidebar. Each file opens in its own tab, and saving writes back to the same file.
+- **Keeps up with the files.** When another program or the assistant changes an open file, its tab reloads, and undo brings the old code back. A tab with unsaved edits is left alone, and saving asks before it replaces the newer version. Right-click a file in the sidebar to rename, duplicate or delete it, or press F2 or Delete. Deleted files go to the recycle bin.
+- **Runs Strudel's editor.** Evaluation, note highlighting, and inline visuals such as `._punchcard()` and `._scope()` come from `@strudel/codemirror`.
+- **Updates while playing.** Ctrl+Enter applies edits without restarting the pattern. Settings > Playback > Update while playing applies them on its own, half a second after you stop typing.
+- **Looks after your edits.** Settings > Playback > Save files automatically saves each file a second after you edit it. It is off to begin with. Unsaved edits, including patterns that were never saved to a file, come back if the app closes unexpectedly.
+- **Finds sounds.** The Sounds tab of the sidebar (Ctrl+Shift+U) lists every drum machine, sample, synth and folder sound. Search it, click a sound to hear it, and step through its variations. Insert puts the sound in the code at the cursor: only its name inside a string, or a whole `s("...")` elsewhere. From the keyboard, the up and down arrows pick a sound, Enter plays it, Shift+Enter inserts it and Escape clears the search. In the list itself, left and right change the variation. Previews leave the playing pattern alone and are not recorded.
+- **Keeps samples on disk.** Every sound is saved to a library folder the first time it plays and loads from there afterwards. Whole packs can be downloaded under Settings > Samples, and your own sample folders can be added.
+- **Talks to other gear.** `.midi()` sends MIDI, and `.osc()` sends OSC over UDP directly, with no bridge program.
+- **Records.** The record button captures the master output to a WAV file. The audio is written to disk as it plays, so cancelling the save dialog or a crash does not lose it.
+
+## Recording
+
+Stopping a recording asks where to save it. Until then it is in the `recordings` folder of the app's data folder, `%APPDATA%\cinnamon-roll` on Windows, and cancelling the dialog leaves it there. The app does not clear out that folder.
+
+If the app closes or crashes while recording, all but the last half second or so is kept, and the console says where it is at the next launch. A recording that cannot be written, because the disk is full for example, stops and keeps what it has. So does one that reaches 4 GB, the most a WAV file can hold: a little over six hours at 48 kHz.
