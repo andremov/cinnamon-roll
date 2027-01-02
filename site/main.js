@@ -118,7 +118,18 @@ soundButton.addEventListener("click", () => {
 });
 
 showState();
-if (!stillness.matches) play();
+
+// Safari only plays a video from a server that can send parts of it, which
+// Cloudflare's static hosting does not do. The file is small, so it is loaded
+// whole and played from memory.
+fetch(video.dataset.src)
+  .then((response) => (response.ok ? response.blob() : Promise.reject(response.status)))
+  .then((file) => URL.createObjectURL(file))
+  .catch(() => video.dataset.src)
+  .then((source) => {
+    video.src = source;
+    if (!stillness.matches || !video.muted) play();
+  });
 
 // Themes
 const shot = $(".shot");
