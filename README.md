@@ -50,6 +50,8 @@ Cinnamon Roll is unofficial and not affiliated with the Strudel project.
 
 Cinnamon Roll is free, and there is no paid version. If you like it, star the repo, [report what breaks](https://github.com/andremov/cinnamon-roll/issues), or show it to someone else who live-codes.
 
+You can also [sponsor it on GitHub](https://github.com/sponsors/andremov) or [leave a tip on Ko-fi](https://ko-fi.com/andremov). The money goes first towards a code-signing certificate, so that Windows has less reason to warn people about the installer.
+
 It is built on Strudel. [Strudel and TidalCycles have their own fund](https://opencollective.com/tidalcycles), which pays for work on both.
 
 ## License
