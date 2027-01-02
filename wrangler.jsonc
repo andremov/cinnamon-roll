@@ -2,6 +2,7 @@
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "cinnamon-roll",
+  "account_id": "14934b19def2d070dc088932172bd8b8",
   "compatibility_date": "2027-01-01",
   "assets": { "directory": "./site" },
   "workers_dev": false,
