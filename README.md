@@ -48,4 +48,6 @@ Cinnamon Roll is unofficial and not affiliated with the Strudel project.
 
 ## License
 
-AGPL-3.0, the same as Strudel.
+Copyright (C) 2024 Cinnamon Roll Contributors.
+
+[AGPL-3.0](LICENSE), the same as Strudel. You can use version 3 or any later version.
