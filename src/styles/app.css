@@ -296,6 +296,20 @@ html[data-scheme="dark"] {
   @apply outline-none;
 }
 
+/* VexFlow draws in black and grey of its own */
+[data-pane="sheet-music"] svg {
+  @apply text-foreground;
+
+  &,
+  [fill]:not([fill="none"]) {
+    fill: currentColor;
+  }
+  &,
+  [stroke]:not([stroke="none"]) {
+    stroke: currentColor;
+  }
+}
+
 /* What a function or a pattern symbol does, when hovered (see strudel/functionDocs.ts) */
 [data-pane="editor"] .cm-tooltip.cm-tooltip-hover {
   @apply my-1 rounded-md border border-border bg-popover font-sans text-xs text-popover-foreground shadow-md;

@@ -7,6 +7,7 @@ import { TabBar } from "./components/TabBar";
 import { TopBar } from "./components/TopBar";
 import { StatusBar } from "./components/StatusBar";
 import { Console, type LogEntry } from "./components/Console";
+import { SheetMusic } from "./components/SheetMusic";
 import { ContextMenu } from "./components/Menus";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel, type AgentPanelHandle, type CodeReference } from "./components/AgentPanel";
@@ -65,6 +66,7 @@ export default function App() {
   // The console used to start open, and was remembered under "consoleOpen". The
   // status bar shows its latest line while it is closed.
   const [consoleOpen, toggleConsole] = usePaneOpen("strudel-desktop.consoleShown", false);
+  const [sheetMusicOpen, toggleSheetMusic] = usePaneOpen("strudel-desktop.sheetMusicShown", false);
   const assistantEnabled = useAssistantEnabled();
   const [chosenTab, setSidebarTab] = useState<SidebarTab>(() => {
     const stored = localStorage.getItem(SIDEBAR_TAB_KEY) as SidebarTab;
@@ -86,6 +88,14 @@ export default function App() {
     initial: 168,
     min: 80,
     max: 640,
+    axis: "y",
+    inverted: true,
+  });
+  const sheetMusicSize = useResizable({
+    storageKey: "strudel-desktop.sheetMusicHeight",
+    initial: 260,
+    min: 80,
+    max: 900,
     axis: "y",
     inverted: true,
   });
@@ -177,6 +187,7 @@ export default function App() {
   const undo = useCallback(() => editorRef.current?.undo(), []);
   const redo = useCallback(() => editorRef.current?.redo(), []);
   const getPosition = useCallback(() => editorRef.current?.now() ?? 0, []);
+  const getPattern = useCallback(() => editorRef.current?.getPattern(), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
@@ -243,6 +254,7 @@ export default function App() {
     toggleRecording,
     toggleSidebar,
     togglePanel: toggleConsole,
+    toggleSheetMusic,
     toggleFiles,
     toggleSounds,
     toggleAgent,
@@ -270,6 +282,7 @@ export default function App() {
           "shift+r": toggleRecording,
           b: toggleSidebar,
           j: toggleConsole,
+          "shift+m": toggleSheetMusic,
           "shift+e": toggleFiles,
           "shift+u": toggleSounds,
           "shift+a": assistantEnabled ? toggleAgent : undefined,
@@ -314,6 +327,7 @@ export default function App() {
           {
             "--sidebar-width": `${sidebarSize.size}px`,
             "--console-height": `${consoleSize.size}px`,
+            "--sheet-music-height": `${sheetMusicSize.size}px`,
           } as CSSProperties
         }
       >
@@ -346,6 +360,17 @@ export default function App() {
             />
           )}
           <UsageBar />
+          {sheetMusicOpen && (
+            <>
+              {sheetMusicSize.handle}
+              <SheetMusic
+                playing={playing}
+                getPattern={getPattern}
+                getPosition={getPosition}
+                onClose={toggleSheetMusic}
+              />
+            </>
+          )}
           {consoleOpen && (
             <>
               {consoleSize.handle}
@@ -406,8 +431,10 @@ export default function App() {
       <StatusBar
         latest={logs[logs.length - 1]}
         consoleOpen={consoleOpen}
+        sheetMusicOpen={sheetMusicOpen}
         folder={workspace.root}
         onToggleConsole={toggleConsole}
+        onToggleSheetMusic={toggleSheetMusic}
         onInstallUpdate={startUpdate}
       />
       <SettingsDialog

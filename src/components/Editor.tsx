@@ -67,6 +67,8 @@ export interface EditorHandle {
   setCps(cps: number): void;
   /** Current position in cycles */
   now(): number;
+  /** The pattern that is playing, or that played last. Undefined before the first one. */
+  getPattern(): object | undefined;
   /** Changes editor settings such as the theme or font size, and remembers them */
   updateSettings(settings: Record<string, unknown>): void;
 }
@@ -428,6 +430,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       getCps: () => mirrorRef.current?.repl.scheduler.cps ?? 0.5,
       setCps: (cps) => mirrorRef.current?.repl.setCps(cps),
       now: () => mirrorRef.current?.repl.scheduler.now() ?? 0,
+      getPattern: () => mirrorRef.current?.repl.scheduler.pattern,
       updateSettings: (settings) => {
         settingsVersionRef.current++;
         mirrorRef.current?.updateSettings({ ...codemirrorSettings.get(), ...settings });

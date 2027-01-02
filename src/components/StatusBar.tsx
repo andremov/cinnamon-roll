@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, Music } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -10,8 +10,10 @@ interface StatusBarProps {
   /** The newest console line, shown so the console can stay closed */
   latest: LogEntry | undefined;
   consoleOpen: boolean;
+  sheetMusicOpen: boolean;
   folder: string | null;
   onToggleConsole: () => void;
+  onToggleSheetMusic: () => void;
   onInstallUpdate: () => void;
 }
 
@@ -64,7 +66,15 @@ function UpdateButton({ onInstall }: { onInstall: () => void }) {
 }
 
 // The strip along the bottom of the window
-export function StatusBar({ latest, consoleOpen, folder, onToggleConsole, onInstallUpdate }: StatusBarProps) {
+export function StatusBar({
+  latest,
+  consoleOpen,
+  sheetMusicOpen,
+  folder,
+  onToggleConsole,
+  onToggleSheetMusic,
+  onInstallUpdate,
+}: StatusBarProps) {
   const Chevron = consoleOpen ? ChevronDown : ChevronUp;
   return (
     <footer className="flex items-center justify-between gap-4 border-t border-hairline bg-panel pr-2.5 pl-1 text-[11.5px] text-faint afterhours:border-transparent afterhours:bg-transparent">
@@ -85,6 +95,18 @@ export function StatusBar({ latest, consoleOpen, folder, onToggleConsole, onInst
       </Hint>
       <div className="flex min-w-0 max-w-1/2 shrink-0 items-center gap-3">
         <UpdateButton onInstall={onInstallUpdate} />
+        <Hint label="Show or hide the sheet music" shortcut="Ctrl+Shift+M" side="top">
+          <Button
+            variant="ghost"
+            size="xs"
+            className={cn("shrink-0 px-2", sheetMusicOpen ? "text-highlight" : "text-muted-foreground")}
+            aria-expanded={sheetMusicOpen}
+            onClick={onToggleSheetMusic}
+          >
+            <Music className="size-3" />
+            Sheet music
+          </Button>
+        </Hint>
         {folder && (
           // Right-to-left cuts long paths at the start, where they are least useful
           <span className="truncate font-mono text-[11px] [direction:rtl]" title="The open folder">

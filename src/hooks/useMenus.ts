@@ -24,6 +24,7 @@ export interface MenuActions {
   toggleRecording: () => void;
   toggleSidebar: () => void;
   togglePanel: () => void;
+  toggleSheetMusic: () => void;
   toggleFiles: () => void;
   toggleSounds: () => void;
   toggleAgent: () => void;
@@ -144,6 +145,7 @@ export function useMenus(actions: MenuActions, { assistant }: { assistant: boole
           ...(assistant ? [{ label: "Assistant", shortcut: "Ctrl+Shift+A", run: run("toggleAgent") }] : []),
           "separator",
           { label: "Show or Hide Console", shortcut: "Ctrl+J", run: run("togglePanel") },
+          { label: "Show or Hide Sheet Music", shortcut: "Ctrl+Shift+M", run: run("toggleSheetMusic") },
         ],
       },
     ];
