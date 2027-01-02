@@ -142,34 +142,55 @@ fetch(video.dataset.src)
     if (!stillness.matches || !video.muted) play();
   });
 
-// Themes
-const shot = $(".shot");
-const themeButtons = document.querySelectorAll("[data-theme]");
-const themeImage = (button) => `media/theme-${button.dataset.theme}.webp`;
-for (const button of themeButtons) {
-  button.addEventListener("click", () => {
-    for (const other of themeButtons) other.setAttribute("aria-pressed", String(other === button));
-    shot.src = themeImage(button);
-    shot.alt = `Cinnamon Roll in the ${button.textContent} theme`;
-  });
+// Themes: four pictures of the same moment, split by slanted lines. Hovering
+// over a split or tapping it shows that picture in full.
+const splits = $(".splits");
+const themes = [...splits.children];
+// How far the lines lean over the picture's height, as a part of its width
+const LEAN = (Math.tan((22 * Math.PI) / 180) * 990) / 1920;
+let shown = null;
+/** The split that was closed with a click. It stays closed while the mouse is on it. */
+let dismissed = null;
+let openedByFocus = false;
+
+function showTheme(theme) {
+  shown = theme;
+  for (const other of themes) other.setAttribute("aria-pressed", String(other === theme));
 }
 
-// Fetch every theme's picture a screen before they come into view, so
-// that switching is instant. Keeping the images keeps them in memory.
-const themeImages = [];
-new IntersectionObserver(
-  ([entry], observer) => {
-    if (!entry.isIntersecting) return;
-    observer.disconnect();
-    for (const button of themeButtons) {
-      const image = new Image();
-      image.src = themeImage(button);
-      image.decode().catch(() => {});
-      themeImages.push(image);
-    }
-  },
-  { rootMargin: "100% 0px" }
-).observe(shot);
+// An open picture covers the others, so go by position and not by element
+function themeAt({ clientX, clientY }) {
+  const box = splits.getBoundingClientRect();
+  const x = (clientX - box.left) / box.width + LEAN * ((clientY - box.top) / box.height - 0.5);
+  return themes[Math.max(0, Math.min(themes.length - 1, Math.floor(x * themes.length)))];
+}
+
+splits.addEventListener("pointermove", (event) => {
+  if (event.pointerType !== "mouse" || shown) return;
+  const theme = themeAt(event);
+  if (theme === dismissed) return;
+  dismissed = null;
+  showTheme(theme);
+});
+splits.addEventListener("pointerleave", (event) => {
+  if (event.pointerType !== "mouse") return;
+  dismissed = null;
+  showTheme(null);
+});
+splits.addEventListener("click", (event) => {
+  // A click from the keyboard has no position
+  const theme = event.detail === 0 ? event.target.closest("button") : themeAt(event);
+  dismissed = shown ? theme : null;
+  showTheme(shown ? null : theme);
+});
+splits.addEventListener("focusin", (event) => {
+  openedByFocus = event.target.matches(":focus-visible");
+  if (openedByFocus) showTheme(event.target);
+});
+splits.addEventListener("focusout", () => {
+  if (openedByFocus) showTheme(null);
+  openedByFocus = false;
+});
 
 // Copy the pattern
 const copyButton = $("[data-copy]");
