@@ -1,0 +1,358 @@
+/* Colours come from the app icon (orange, icing, cinnamon) and from the app's
+   default theme, Faceplate (see src/styles/app.css). */
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo.woff2") format("woff2");
+  font-weight: 400 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+:root {
+  --orange: #ff5a1f;
+  --icing: #fff8f0;
+  --cinnamon: #7a2e0c;
+  --ink: #17171a;
+  --soft-ink: #4b4b51;
+  --plate: #d8d8d2;
+  --page: #efefea;
+  --edge: #9a9a92;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1.125rem/1.55 "Archivo", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  width: min(100% - 2.5rem, 72rem);
+  margin-inline: auto;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+figure,
+pre {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
+  line-height: 1.08;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+code,
+pre,
+kbd {
+  font-family: "JetBrains Mono", "Cascadia Code", monospace;
+}
+code {
+  font-size: 0.9em;
+}
+pre {
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+pre code {
+  font-size: inherit;
+}
+
+/* Buttons: the app's raised keys, with a hard lower edge */
+.button,
+.key {
+  display: inline-block;
+  border: 0;
+  border-radius: 5px;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button {
+  padding: 0.85rem 1.5rem;
+  background: var(--ink);
+  color: var(--icing);
+  box-shadow: 0 4px 0 var(--cinnamon);
+}
+.key {
+  padding: 0.45rem 0.9rem;
+  background: #f6f6f2;
+  color: var(--ink);
+  font-size: 1rem;
+  box-shadow: 0 3px 0 var(--edge);
+}
+.button:active,
+.key:active,
+.key[aria-pressed="true"] {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+.key[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--icing);
+}
+
+/* Hero */
+.hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--orange);
+}
+.roll {
+  position: absolute;
+  top: -6rem;
+  left: calc(50% + 6rem);
+  width: 46rem;
+  height: 46rem;
+}
+.hero-text {
+  position: relative;
+  padding-block: clamp(3.5rem, 9vw, 7rem) clamp(3rem, 6vw, 5rem);
+}
+h1 {
+  max-width: 6em;
+  font-size: clamp(3.25rem, 1.5rem + 7vw, 7.25rem);
+  font-weight: 900;
+  line-height: 0.88;
+  letter-spacing: -0.045em;
+}
+.lede {
+  max-width: 27em;
+  margin-top: 1.75rem;
+  font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.45rem);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.get {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-top: 2rem;
+  font-weight: 500;
+}
+
+.demo {
+  position: relative;
+  padding-bottom: 3rem;
+}
+.demo video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: var(--page);
+  box-shadow: 0 10px 0 var(--cinnamon);
+}
+.demo figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 2rem;
+  font-weight: 500;
+}
+.demo .key {
+  min-width: 5.5rem;
+  box-shadow: 0 3px 0 var(--cinnamon);
+}
+.demo .key:active {
+  box-shadow: none;
+}
+
+/* Reasons */
+.why {
+  padding-block: clamp(4rem, 9vw, 7rem);
+}
+.intro {
+  max-width: 36em;
+  margin-top: 1.25rem;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+.reasons {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  gap: clamp(2.5rem, 7vw, 6rem);
+  align-items: start;
+  margin-top: 3.5rem;
+}
+dl {
+  display: grid;
+  gap: 2.25rem;
+}
+dt {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+dd {
+  max-width: 34em;
+  margin-top: 0.35rem;
+  color: var(--soft-ink);
+}
+.sounds img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 6px 0 var(--edge);
+}
+.sounds figcaption {
+  margin-top: 1.5rem;
+  color: var(--soft-ink);
+  font-size: 1rem;
+}
+
+/* Assistant */
+.claude {
+  background: var(--plate);
+}
+.claude .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 2.5rem clamp(2.5rem, 7vw, 6rem);
+  align-items: end;
+  padding-block: clamp(3.5rem, 7vw, 5.5rem);
+}
+.claude p {
+  max-width: 34em;
+  margin-top: 1.1rem;
+}
+.claude pre,
+.try pre {
+  padding: 1.25rem 1.5rem;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--icing);
+}
+.claude pre {
+  margin-top: 1.1rem;
+}
+
+/* Themes */
+.themes {
+  padding-top: clamp(4rem, 9vw, 7rem);
+}
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 2rem;
+  border-radius: 8px;
+  box-shadow: 0 6px 0 var(--edge);
+}
+
+/* Try it */
+.try {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: 2.5rem clamp(2rem, 5vw, 4rem);
+  align-items: center;
+  padding-block: clamp(4rem, 9vw, 7rem);
+}
+.try p {
+  margin-top: 1.25rem;
+}
+kbd {
+  padding: 0.1em 0.45em;
+  border-radius: 4px;
+  background: #f6f6f2;
+  font-size: 0.85em;
+  box-shadow: 0 2px 0 var(--edge);
+}
+
+/* Footer */
+footer {
+  background: var(--orange);
+}
+footer .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 2.5rem clamp(2.5rem, 7vw, 6rem);
+  padding-block: clamp(3.5rem, 8vw, 6rem);
+}
+.notes {
+  display: grid;
+  gap: 1rem;
+  max-width: 36em;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+@media (max-width: 56rem) {
+  .reasons,
+  .claude .wrap,
+  .try,
+  footer .wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sounds {
+    max-width: 21rem;
+  }
+  .roll {
+    top: -9rem;
+    right: -9rem;
+    left: auto;
+    width: 27rem;
+    height: 27rem;
+  }
+  .hero-text {
+    padding-top: 9rem;
+  }
+}
+
+/* On a phone the roll goes above the name instead of beside it */
+@media (max-width: 40rem) {
+  .roll {
+    top: -11rem;
+  }
+  .hero-text {
+    padding-top: 16.5rem;
+  }
+}

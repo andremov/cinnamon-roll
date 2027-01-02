@@ -1,0 +1,158 @@
+const $ = (selector) => document.querySelector(selector);
+const video = $(".demo video");
+const stillness = matchMedia("(prefers-reduced-motion: reduce)");
+
+// The video is 8 cycles of the pattern on the page, at 2 seconds a cycle
+const CYCLE_SECONDS = 2;
+const TURNS = 4;
+const INK = "#17171a";
+const ICING = "#fff8f0";
+const CINNAMON = "#7a2e0c";
+
+// When each sound starts, as fractions of a cycle, and how long it lasts.
+// Each voice has its own lane across the width of the icing.
+const VOICES = [
+  { lane: -0.3, length: 1 / 4, starts: [0, 1 / 4, 2 / 4, 3 / 4] }, // bd*4
+  { lane: -0.1, length: 1 / 4, starts: [1 / 4, 3 / 4] }, // [~ cp]*2
+  { lane: 0.1, length: 1 / 8, starts: [0, 3 / 8, 6 / 8] }, // the bass, (3,8)
+  { lane: 0.3, length: 1 / 8, starts: [1 / 8, 4 / 8, 6 / 8] }, // the chords, (3,8,2)
+];
+
+const canvas = $(".roll");
+const context = canvas.getContext("2d");
+
+function sizeRoll() {
+  const ratio = Math.min(devicePixelRatio, 2);
+  canvas.width = canvas.clientWidth * ratio;
+  canvas.height = canvas.clientHeight * ratio;
+}
+
+// Draws the pattern as a cinnamon roll. Every turn of the spiral is one cycle
+// and the newest cycle is on the outside. The playhead stays at the left and
+// the roll turns under it.
+function drawRoll(position) {
+  const size = canvas.width;
+  const outer = size * 0.47;
+  const pitch = outer / (TURNS + 0.35);
+  const turn = position % 1;
+  const at = (cycles, lane) => {
+    // cycles: how far back along the spiral from the playhead
+    const radius = outer - pitch * (cycles + 0.5) + lane * pitch;
+    const angle = Math.PI - cycles * Math.PI * 2;
+    return [size / 2 + radius * Math.cos(angle), size / 2 + radius * Math.sin(angle)];
+  };
+  const stroke = (from, to, lane, width, color) => {
+    context.beginPath();
+    const steps = Math.max(2, Math.ceil((to - from) * 90));
+    for (let i = 0; i <= steps; i++) context.lineTo(...at(from + ((to - from) * i) / steps, lane));
+    context.lineWidth = width;
+    context.strokeStyle = color;
+    context.stroke();
+  };
+
+  context.clearRect(0, 0, size, size);
+  context.lineJoin = "round";
+  stroke(0, TURNS - 0.5, 0, pitch * 0.86, ICING);
+  // Only the inner end is rounded. The outer one is cut flat, at the playhead.
+  context.beginPath();
+  context.arc(...at(TURNS - 0.5, 0), pitch * 0.43, 0, Math.PI * 2);
+  context.fillStyle = ICING;
+  context.fill();
+
+  for (const { lane, length, starts } of VOICES) {
+    for (let cycle = 0; cycle <= TURNS; cycle++) {
+      for (const start of starts) {
+        // How long ago the sound started and ended, in cycles
+        const began = turn - start + cycle;
+        const ended = Math.max(0, began - length * 0.8);
+        if (began <= 0 || began > TURNS - 0.55) continue;
+        const sounding = began < length * 0.8;
+        stroke(ended, began, lane, pitch * 0.13, sounding ? "#ff5a1f" : CINNAMON);
+      }
+    }
+  }
+
+  // The playhead
+  context.beginPath();
+  context.moveTo(...at(0, -0.5));
+  context.lineTo(...at(0, 0.5));
+  context.lineWidth = Math.max(2, size * 0.005);
+  context.strokeStyle = INK;
+  context.stroke();
+}
+
+let frame = 0;
+function follow() {
+  drawRoll(video.currentTime / CYCLE_SECONDS);
+  frame = video.paused ? 0 : requestAnimationFrame(follow);
+}
+const redraw = () => {
+  if (!frame) follow();
+};
+addEventListener("resize", () => {
+  sizeRoll();
+  drawRoll(video.currentTime / CYCLE_SECONDS);
+});
+sizeRoll();
+redraw();
+
+const playButton = $("[data-play]");
+const soundButton = $("[data-sound]");
+
+function showState() {
+  playButton.textContent = video.paused ? "Play" : "Pause";
+  soundButton.textContent = video.muted ? "Turn sound on" : "Turn sound off";
+  redraw();
+}
+for (const event of ["play", "pause", "volumechange", "seeked"]) video.addEventListener(event, showState);
+
+const play = () => video.play().catch(showState);
+playButton.addEventListener("click", () => (video.paused ? play() : video.pause()));
+soundButton.addEventListener("click", () => {
+  video.muted = !video.muted;
+  if (!video.muted) {
+    // Start the phrase from the top, so the sound comes in on a downbeat
+    video.currentTime = 0;
+    play();
+  }
+});
+
+showState();
+if (!stillness.matches) play();
+
+// Themes
+const shot = $(".shot");
+const themeButtons = document.querySelectorAll("[data-theme]");
+for (const button of themeButtons) {
+  button.addEventListener("click", () => {
+    for (const other of themeButtons) other.setAttribute("aria-pressed", String(other === button));
+    shot.src = `media/theme-${button.dataset.theme}.webp`;
+    shot.alt = `Cinnamon Roll in the ${button.textContent} theme`;
+  });
+}
+
+// Copy the pattern
+const copyButton = $("[data-copy]");
+copyButton.addEventListener("click", async () => {
+  const pattern = $("#pattern");
+  try {
+    await navigator.clipboard.writeText(pattern.textContent);
+    copyButton.textContent = "Copied";
+  } catch {
+    // Without clipboard access, select it so Ctrl+C works
+    getSelection().selectAllChildren(pattern);
+    copyButton.textContent = "Selected, press Ctrl+C";
+  }
+  setTimeout(() => (copyButton.textContent = "Copy the pattern"), 2500);
+});
+
+// The links go to the latest release's page. Its installer has the version in
+// its name, so ask GitHub for it, and download it directly if that works.
+fetch("https://api.github.com/repos/andremov/cinnamon-roll/releases/latest")
+  .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+  .then((release) => {
+    const installer = release.assets.find(({ name }) => name.endsWith("-setup.exe"));
+    if (!installer) return;
+    for (const link of document.querySelectorAll("[data-download]")) link.href = installer.browser_download_url;
+  })
+  .catch(() => {});

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinnamon Roll, a desktop editor for Strudel</title>
+<meta name="description" content="Live-code music with Strudel in a Windows app. Your patterns are files on your computer, samples load from disk, and recording is built in. Free and open source.">
+<meta name="theme-color" content="#ff5a1f">
+<meta property="og:title" content="Cinnamon Roll">
+<meta property="og:description" content="Live-code music with Strudel in a Windows app. Free and open source.">
+<meta property="og:type" content="website">
+<link rel="icon" href="media/icon.png">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <canvas class="roll" aria-hidden="true"></canvas>
+  <div class="wrap hero-text">
+    <h1>Cinnamon Roll</h1>
+    <p class="lede">Live-code music with <a href="https://strudel.cc">Strudel</a> in a desktop app, with your patterns saved as files on your computer.</p>
+    <p class="get">
+      <a class="button" data-download href="https://github.com/andremov/cinnamon-roll/releases/latest">Download for Windows</a>
+      <span>4 MB, free and <a href="https://github.com/andremov/cinnamon-roll">open source</a></span>
+    </p>
+  </div>
+  <div class="wrap">
+    <figure class="demo">
+      <video src="media/demo.mp4" poster="media/demo-poster.webp" width="1920" height="990" muted loop playsinline preload="auto" aria-label="A pattern called Late bake playing in Cinnamon Roll. The code that is sounding is outlined, and its notes scroll past underneath."></video>
+      <figcaption>
+        <button class="key" type="button" data-play>Pause</button>
+        <button class="key" type="button" data-sound>Turn sound on</button>
+        <span>The roll above plays the same pattern as the app. One turn is one cycle.</span>
+      </figcaption>
+    </figure>
+  </div>
+</header>
+
+<main>
+  <section class="wrap why" aria-labelledby="why">
+    <h2 id="why">Why not just use the website?</h2>
+    <p class="intro">strudel.cc is great, and this runs the same editor component. The app is for when your patterns start to pile up, or the wifi at the venue doesn't work.</p>
+
+    <div class="reasons">
+      <dl>
+        <div>
+          <dt>Your patterns are files</dt>
+          <dd>Open a folder and edit its <code>.strudel</code> and <code>.js</code> files in tabs. Put the folder in git, or edit it in another program and the open tab reloads.</dd>
+        </div>
+        <div>
+          <dt>Samples stay on disk</dt>
+          <dd>Each sound is saved the first time it plays and loads from your computer after that. You can download whole packs before a gig, and add folders of your own.</dd>
+        </div>
+        <div>
+          <dt>Recording is built in</dt>
+          <dd>Press the record button to capture the master output as a WAV file. It is written to disk as it plays, so a crash costs you about half a second.</dd>
+        </div>
+        <div>
+          <dt>It talks to your other gear</dt>
+          <dd><code>.midi()</code> sends MIDI. <code>.osc()</code> sends OSC directly, with no bridge program to run.</dd>
+        </div>
+      </dl>
+      <figure class="sounds">
+        <img src="media/sounds.webp" width="421" height="682" loading="lazy" alt="The Sounds tab with 909 typed in the search box, listing the kick, clap, cymbals, hi-hats, toms, rimshot and snare of the Roland TR-909.">
+        <figcaption>Search every drum machine, sample and synth. Click one to hear it, then insert it at the cursor.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="claude" aria-labelledby="claude">
+    <div class="wrap">
+      <div>
+        <h2 id="claude">Claude can play too, if you ask it</h2>
+        <p>The Assistant tab is a chat with Claude that can write a pattern, play it, and read the error when it fails. After each change you can play the before and after, and undo it.</p>
+        <p>It needs <a href="https://claude.com/claude-code">Claude Code</a> installed and signed in. Everything else works without it.</p>
+      </div>
+      <div>
+        <p>Scripts and other coding agents can use the same controls through the <code>strudel</code> command:</p>
+<pre><code>strudel set-code late-bake.strudel
+strudel play
+strudel sounds 909
+strudel stop</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap themes" aria-labelledby="themes">
+    <h2 id="themes">It comes in four themes</h2>
+    <div class="picker" role="group" aria-label="Theme">
+      <button class="key" type="button" data-theme="faceplate" aria-pressed="false">Faceplate</button>
+      <button class="key" type="button" data-theme="tape-room" aria-pressed="false">Tape room</button>
+      <button class="key" type="button" data-theme="afterhours" aria-pressed="true">Afterhours</button>
+      <button class="key" type="button" data-theme="daylight" aria-pressed="false">Daylight</button>
+    </div>
+    <img class="shot" src="media/theme-afterhours.webp" width="1920" height="990" loading="lazy" alt="Cinnamon Roll in the Afterhours theme">
+  </section>
+
+  <section class="wrap try" aria-labelledby="try">
+    <div>
+      <h2 id="try">Play the one from the video</h2>
+      <p>Paste it into a new tab and press <kbd>Ctrl</kbd> <kbd>Enter</kbd>. Change a number and press it again. The music keeps going.</p>
+      <p><button class="key" type="button" data-copy>Copy the pattern</button></p>
+    </div>
+<pre tabindex="0" aria-label="Pattern code"><code id="pattern">// Late bake
+setcpm(120/4)
+
+stack(
+  s("bd*4, [~ cp]*2, [~ hh]*4").bank("RolandTR909")
+    .gain(.8).color("#17171a"),
+  note("&lt;c2 eb2 g1 bb1&gt;(3,8)")
+    .s("sawtooth").lpf(sine.range(400, 1600).slow(8))
+    .gain(.6).color("#ff5a1f"),
+  note("&lt;[c4,eb4,g4] [bb3,eb4,g4] [bb3,d4,g4] [bb3,d4,f4]&gt;(3,8,2)")
+    .s("triangle").room(.5).gain(.5).color("#a4531c")
+)._punchcard({ width: 940, height: 200 })</code></pre>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <h2>Get Cinnamon Roll</h2>
+      <p class="get">
+        <a class="button" data-download href="https://github.com/andremov/cinnamon-roll/releases/latest">Download for Windows</a>
+      </p>
+    </div>
+    <div class="notes">
+      <p>Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. Choose <b>More info</b>, then <b>Run anyway</b>. If you'd rather not, <a href="https://github.com/andremov/cinnamon-roll">the source is on GitHub</a> and you can build it yourself.</p>
+      <p>The app checks for a new version when it starts. There is no Mac or Linux version yet.</p>
+      <p>Cinnamon Roll is unofficial and not affiliated with the Strudel project. Like Strudel, it is licensed under AGPL-3.0.</p>
+    </div>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>
