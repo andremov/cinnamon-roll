@@ -35,6 +35,7 @@ export interface EditorSettings {
   fontFamily: string;
   fontSize: number;
   isLineWrappingEnabled: boolean;
+  isTooltipEnabled: boolean;
 }
 
 interface SettingsDialogProps {
@@ -330,6 +331,12 @@ function AppearanceSettings({ onChange }: { onChange: (settings: Partial<EditorS
           <Switch
             checked={settings.isLineWrappingEnabled}
             onCheckedChange={(isLineWrappingEnabled) => update({ isLineWrappingEnabled })}
+          />
+        </SettingsRow>
+        <SettingsRow label="Explain functions on hover">
+          <Switch
+            checked={settings.isTooltipEnabled}
+            onCheckedChange={(isTooltipEnabled) => update({ isTooltipEnabled })}
           />
         </SettingsRow>
       </SettingsGroup>

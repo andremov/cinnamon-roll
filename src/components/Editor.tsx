@@ -16,6 +16,7 @@ import { insertSound } from "@/lib/insertSound";
 import { createLiveUpdate } from "@/lib/liveUpdate";
 import { reloadEdit } from "@/lib/reloadEdit";
 import { watchSelection, type SelectionAnchor } from "@/lib/selectionWatcher";
+import { installFunctionTooltips } from "../strudel/functionDocs";
 import { initAudio, prebake } from "../strudel/setup";
 import type { SoundCode } from "../strudel/sounds";
 
@@ -113,6 +114,8 @@ function seedEditorSettings() {
   });
   localStorage.setItem(DEFAULTS_KEY, "1");
 }
+
+installFunctionTooltips();
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
