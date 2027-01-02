@@ -146,3 +146,34 @@ it("draws only the rows in view, and reaches every one of a thousand", async () 
   fireEvent.scroll(list);
   expect(screen.getByRole("option", { name: "tone500" })).toBeTruthy();
 });
+
+it("collapses groups, and remembers which", () => {
+  const view = render(panel());
+  const heading = () => screen.getByRole("button", { name: /^Dirt samples/i });
+  const names = () => screen.queryAllByRole("option").map((option) => option.getAttribute("aria-label"));
+  fireEvent.click(screen.getByRole("option", { name: "crow" }));
+  fireEvent.click(heading());
+  expect(heading().getAttribute("aria-expanded")).toBe("false");
+  expect(names()).toEqual(["RolandTR808_bd, Kick drum"]);
+  // The sound that was selected can still be played and inserted
+  expect(screen.getByRole("region", { name: "Selected sound" }).textContent).toContain("crow");
+  // The arrow keys pass over what is hidden
+  searchBox().focus();
+  press("ArrowDown");
+  expect(selected()).toBe("RolandTR808_bd, Kick drum");
+
+  view.unmount();
+  render(panel());
+  expect(names()).toEqual(["RolandTR808_bd, Kick drum"]);
+  // A search looks inside collapsed groups, and has its own
+  type("wind");
+  expect(names()).toEqual(["wind"]);
+  fireEvent.click(heading());
+  expect(names()).toEqual([]);
+  type("crow");
+  expect(names()).toEqual(["crow"]);
+  type("");
+  expect(names()).toEqual(["RolandTR808_bd, Kick drum"]);
+  fireEvent.click(heading());
+  expect(names()).toHaveLength(3);
+});

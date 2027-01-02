@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { ChevronLeft, ChevronRight, Copy, CornerDownLeft, Play, Search, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, CornerDownLeft, Play, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Hint } from "@/components/ui/tooltip";
@@ -29,27 +29,45 @@ const ROW_HEIGHT = 26;
 /** Rows drawn above and below what is in view */
 const SPARE_ROWS = 8;
 
+const COLLAPSED_KEY = "strudel-desktop.collapsedSoundGroups";
+
+function loadCollapsed(): Set<string> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]");
+    return new Set(Array.isArray(stored) ? stored : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Tells groups apart, since a folder can have the name of a pack */
+const groupKey = (sound: Sound) => `${sound.kind}:${sound.group}`;
+
 interface Heading {
   heading: string;
+  key: string;
+  open: boolean;
   count: number;
 }
 type Row = Heading | { sound: Sound; index: number };
 
-/** The sounds with a heading above each group */
-function toRows(sounds: Sound[]): Row[] {
+/** The sounds with a heading above each group, and only the heading of a collapsed one */
+function toRows(sounds: Sound[], collapsed: Set<string>): { rows: Row[]; listed: Sound[] } {
   const rows: Row[] = [];
+  const listed: Sound[] = [];
   let heading: Heading | null = null;
-  let previous: Sound | null = null;
-  sounds.forEach((sound, index) => {
-    if (!heading || sound.group !== previous?.group || sound.kind !== previous.kind) {
-      heading = { heading: sound.group, count: 0 };
+  for (const sound of sounds) {
+    const key = groupKey(sound);
+    if (!heading || heading.key !== key) {
+      heading = { heading: sound.group, key, open: !collapsed.has(key), count: 0 };
       rows.push(heading);
     }
     heading.count++;
-    rows.push({ sound, index });
-    previous = sound;
-  });
-  return rows;
+    if (!heading.open) continue;
+    rows.push({ sound, index: listed.length });
+    listed.push(sound);
+  }
+  return { rows, listed };
 }
 
 // The sounds view of the sidebar: everything that can be played with s("..."),
@@ -60,6 +78,9 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
   const packs = useSyncExternalStore(subscribeToPackStatus, getPackStatus);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<SoundKind | "all">("all");
+  const [collapsed, setCollapsed] = useState(loadCollapsed);
+  /** Groups collapsed in the results of this search. Each search starts with all of them open, so no match is hidden. */
+  const [collapsedResults, setCollapsedResults] = useState(new Set<string>());
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   /** The variation chosen of the selected sound, counted from 0 as in the code */
   const [variation, setVariation] = useState(0);
@@ -75,9 +96,12 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
   const id = useId();
 
   const matches = useMemo(() => filterSounds(sounds, kind, query), [sounds, kind, query]);
-  const rows = useMemo(() => toRows(matches), [matches]);
-  const selectedIndex = matches.findIndex((sound) => sound.key === selectedKey);
-  const selected: Sound | undefined = matches[selectedIndex];
+  const searching = query.trim() !== "";
+  const collapsedNow = searching ? collapsedResults : collapsed;
+  const { rows, listed } = useMemo(() => toRows(matches, collapsedNow), [matches, collapsedNow]);
+  /** Where the selected sound is in the list, or -1 if its group is collapsed */
+  const selectedIndex = listed.findIndex((sound) => sound.key === selectedKey);
+  const selected = matches.find((sound) => sound.key === selectedKey);
   // A sound can be replaced by one with fewer files while it is selected
   const n = selected ? Math.min(variation, selected.variations - 1) : 0;
 
@@ -112,7 +136,15 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
     // Enter should play the best match, not what was selected before typing
     if (next.trim()) setSelectedKey(null);
     setQuery(next);
+    setCollapsedResults(new Set());
     scrollTo(0);
+  };
+  const toggleGroup = (key: string) => {
+    const next = new Set(collapsedNow);
+    if (!next.delete(key)) next.add(key);
+    if (searching) return setCollapsedResults(next);
+    setCollapsed(next);
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
   };
 
   const select = (sound: Sound, nextVariation = 0) => {
@@ -140,8 +172,8 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
 
   /** Selects the sound at a place in the list and brings it into view */
   const goTo = (index: number) => {
-    const target = Math.max(0, Math.min(matches.length - 1, index));
-    const sound = matches[target];
+    const target = Math.max(0, Math.min(listed.length - 1, index));
+    const sound = listed[target];
     if (!sound) return;
     if (sound.key !== selectedKey) select(sound);
     const row = rows.findIndex((entry) => "sound" in entry && entry.index === target);
@@ -178,13 +210,13 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
       PageUp: () => goTo(selectedIndex - page),
       // These move the cursor while it is in the search box
       Home: inSearch ? undefined : () => goTo(0),
-      End: inSearch ? undefined : () => goTo(matches.length - 1),
+      End: inSearch ? undefined : () => goTo(listed.length - 1),
       ArrowLeft: inSearch ? undefined : () => step(-1),
       ArrowRight: inSearch ? undefined : () => step(1),
       Enter: () => {
         if (event.shiftKey) return insert();
         // Straight from typing, the first match is the one that is meant
-        const sound = selected ?? matches[0];
+        const sound = selected ?? listed[0];
         if (!sound) return;
         if (!selected) goTo(0);
         preview(sound, selected ? n : 0);
@@ -204,7 +236,7 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
   const drawn = rows.slice(firstRow, Math.ceil((scrollTop + height) / ROW_HEIGHT) + SPARE_ROWS);
   const optionId = (index: number) => `${id}-${index}`;
   // Scrolled away from, the selected row is not drawn and cannot be pointed at
-  const activeOption = drawn.some((row) => "sound" in row && row.sound === selected) ? optionId(selectedIndex) : undefined;
+  const activeOption = drawn.some((row) => "sound" in row && row.index === selectedIndex) ? optionId(selectedIndex) : undefined;
 
   return (
     <div data-pane="sounds" className="flex min-h-0 flex-1 flex-col" hidden={!active}>
@@ -289,16 +321,23 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
           {drawn.map((row, offset) => {
             const style = { top: (firstRow + offset) * ROW_HEIGHT, height: ROW_HEIGHT };
             if ("heading" in row) {
+              const Chevron = row.open ? ChevronDown : ChevronRight;
               return (
-                <div
-                  key={`heading-${firstRow + offset}`}
-                  className="absolute inset-x-0 flex items-end gap-1.5 px-3 pb-1 text-xs font-semibold text-muted-foreground"
-                  role="presentation"
+                <button
+                  key={`heading-${row.key}`}
+                  className="group absolute inset-x-0 flex items-center gap-1.5 border-b border-hairline bg-secondary px-2 text-left text-xs font-semibold text-foreground select-none focus-visible:-outline-offset-2"
+                  aria-expanded={row.open}
                   style={style}
+                  // Leaves the focus in the search box or the list, for the arrow keys
+                  onMouseDown={(event) => event.preventDefault()}
+                  // The list would take these as playing the selected sound
+                  onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && event.stopPropagation()}
+                  onClick={() => toggleGroup(row.key)}
                 >
+                  <Chevron className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
                   <span className="truncate">{row.heading}</span>
-                  <span className="font-normal text-faint">{row.count}</span>
-                </div>
+                  <span className="ml-auto shrink-0 font-normal text-muted-foreground">{row.count}</span>
+                </button>
               );
             }
             const { sound, index } = row;
@@ -308,7 +347,7 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
                 key={sound.key}
                 id={optionId(index)}
                 className={cn(
-                  "absolute inset-x-0 flex cursor-default items-center gap-2 px-3 text-xs select-none",
+                  "absolute inset-x-0 flex cursor-default items-center gap-2 pr-2 pl-7 text-xs select-none",
                   sound === selected
                     ? "bg-highlight-surface text-highlight"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -316,7 +355,7 @@ export function SoundsPanel({ active, onInsert, onOpenSettings }: SoundsPanelPro
                 role="option"
                 aria-selected={sound === selected}
                 aria-label={sound.hint ? `${sound.name}, ${sound.hint}` : sound.name}
-                aria-setsize={matches.length}
+                aria-setsize={listed.length}
                 aria-posinset={index + 1}
                 style={style}
                 title={names}
