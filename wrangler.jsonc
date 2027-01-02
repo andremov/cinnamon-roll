@@ -1,0 +1,7 @@
+// Hosts the landing page in site/ on Cloudflare. The app itself does not use this.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "cinnamon-roll",
+  "compatibility_date": "2027-01-01",
+  "assets": { "directory": "./site" }
+}
