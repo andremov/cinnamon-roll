@@ -266,12 +266,16 @@ dd {
 }
 
 /* Themes. Each picture is cut to a quarter, along lines that lean 22 degrees:
-   over the picture's height they move by 20.8% of its width. */
+   over the picture's height they move by 20.8% of its width. The pictures stop
+   short of each other, and the orange behind them shows as the line between. */
 .themes p {
   margin-top: 1.25rem;
 }
 .splits {
+  /* Half the width of a line */
+  --line: clamp(1.5px, 0.25vw, 3px);
   position: relative;
+  background: var(--orange);
   aspect-ratio: 1920 / 990;
   margin-top: 2rem;
   overflow: hidden;
@@ -280,7 +284,8 @@ dd {
 }
 .splits button {
   position: absolute;
-  inset: 0;
+  /* Just over the edge, or a hairline of the orange shows around the outside */
+  inset: -1px;
   padding: 0;
   border: 0;
   background: none;
@@ -294,24 +299,24 @@ dd {
 .splits button:nth-child(1) {
   --from-top: 0%;
   --from-bottom: 0%;
-  --to-top: 35.4%;
-  --to-bottom: 14.6%;
+  --to-top: calc(35.4% - var(--line));
+  --to-bottom: calc(14.6% - var(--line));
 }
 .splits button:nth-child(2) {
-  --from-top: 35.4%;
-  --from-bottom: 14.6%;
-  --to-top: 60.4%;
-  --to-bottom: 39.6%;
+  --from-top: calc(35.4% + var(--line));
+  --from-bottom: calc(14.6% + var(--line));
+  --to-top: calc(60.4% - var(--line));
+  --to-bottom: calc(39.6% - var(--line));
 }
 .splits button:nth-child(3) {
-  --from-top: 60.4%;
-  --from-bottom: 39.6%;
-  --to-top: 85.4%;
-  --to-bottom: 64.6%;
+  --from-top: calc(60.4% + var(--line));
+  --from-bottom: calc(39.6% + var(--line));
+  --to-top: calc(85.4% - var(--line));
+  --to-bottom: calc(64.6% - var(--line));
 }
 .splits button:nth-child(4) {
-  --from-top: 85.4%;
-  --from-bottom: 64.6%;
+  --from-top: calc(85.4% + var(--line));
+  --from-bottom: calc(64.6% + var(--line));
   --to-top: 100%;
   --to-bottom: 100%;
 }
