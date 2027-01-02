@@ -15,6 +15,7 @@ Cinnamon Roll was called Strudel Desktop until version 0.2.1.
 - **Talks to other gear.** `.midi()` sends MIDI, and `.osc()` sends OSC over UDP directly, with no bridge program.
 - **Has its own volume.** The slider in the top bar sets how loud patterns and previews are, and the button beside it mutes them. In a narrow window, a volume button opens both. It is remembered between launches. Recordings are made at full level whatever it is set to, and MIDI and OSC are not affected.
 - **Records.** The record button captures the master output to a WAV file. The audio is written to disk as it plays, so cancelling the save dialog or a crash does not lose it.
+- **Shares its sound.** Sharing the window in Discord and similar apps shares what is playing too. WebView2 normally plays audio from a process those apps miss, so `additionalBrowserArgs` in `tauri.conf.json` turns its `AudioServiceOutOfProcess` feature off. A WebView2 update could stop honouring that.
 
 ## Recording
 
