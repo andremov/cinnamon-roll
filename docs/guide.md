@@ -13,7 +13,7 @@ Cinnamon Roll was called Strudel Desktop until version 0.2.1.
 - **Looks after your edits.** Settings > Playback > Save files automatically saves each file a second after you edit it. It is off to begin with. Unsaved edits, including patterns that were never saved to a file, come back if the app closes unexpectedly.
 - **Finds sounds.** The Sounds tab of the sidebar (Ctrl+Shift+U) lists every drum machine, sample, synth and folder sound. Search it, click a sound to hear it, and step through its variations. Click a heading to collapse or expand its group. Insert puts the sound in the code at the cursor: only its name inside a string, or a whole `s("...")` elsewhere. From the keyboard, the up and down arrows pick a sound, Enter plays it, Shift+Enter inserts it and Escape clears the search. In the list itself, left and right change the variation. Previews leave the playing pattern alone and are not recorded.
 - **Writes sheet music.** View > Show or Hide Sheet Music (Ctrl+Shift+M) opens a pane that shows what is playing as notation, four cycles to a page, with a line that follows the music. Each cycle is a bar of 4/4. Each pitched sound has its own stave, and sounds played without a note share a drum stave. The key signature is the one that needs the fewest accidentals. Rhythms too irregular to write are rounded, a third line at once in the same sound can cut a held note short, and a note held for more than eight cycles drops out.
-- **Imports music from other programs.** File > Import MIDI or Sheet Music turns MIDI (`.mid`), MusicXML (`.musicxml`, `.xml`, `.mxl`) and ABC (`.abc`) files into patterns, each in a new tab. See [Importing](#importing).
+- **Imports music from other programs.** File > Import MIDI or Sheet Music turns MIDI (`.mid`), MusicXML (`.musicxml`, `.xml`, `.mxl`) and ABC (`.abc`) files into patterns, each in a new tab. On Windows it also reads printed sheet music from PDFs and pictures. See [Importing](#importing).
 - **Keeps samples on disk.** Every sound is saved to a library folder the first time it plays and loads from there afterwards. Whole packs can be downloaded under Settings > Samples, and your own sample folders can be added.
 - **Talks to other gear.** `.midi()` sends MIDI, and `.osc()` sends OSC over UDP directly, with no bridge program.
 - **Adds effects and visuals for you.** Right-click a pattern to add a filter, reverb, delay or distortion, or a visual such as a scope or piano roll. It goes at the end of the pattern you clicked, with its value selected so you can type another. An effect that is already there is selected instead. Right-click the number in something like `.lpf(800)` to turn it into a slider. Visuals and sliders appear once the code runs.
@@ -30,7 +30,15 @@ An imported file becomes ordinary Strudel code to edit and save. The file itself
 - **Tempo** stays the same throughout. If it changes in the file, MIDI uses the main tempo and sheet music the first one.
 - **Repeats** and numbered endings are played out. Jumps such as D.C. and Coda are not, and ornaments, dynamics and lyrics are left out.
 
-Scans, PDFs and audio files cannot be imported. Notation programs such as MuseScore export MusicXML, and can open files that are not listed here.
+Audio files cannot be imported. Notation programs such as MuseScore export MusicXML, and can open files that are not listed here.
+
+### PDFs and pictures
+
+Printed sheet music in PDF, PNG, JPEG and TIFF files is read by [Audiveris](https://github.com/Audiveris/audiveris), a free and open source program. The app offers to download it from GitHub the first time, which is 85 MB. Settings > PDF Import removes it again. It works on this computer, so your files are not sent anywhere. This needs Windows.
+
+A page takes about 10 seconds, and longer on a slow computer. The status bar shows how far it is, with a button to cancel. If you carry on writing in the meantime, the result opens in a tab in the background.
+
+Expect mistakes. Notes in a clean printed score mostly come out right, but some rhythms do not, and the tempo is always 120. Poor scans and photos do worse, and handwriting mostly fails. Every bar is held to its time signature, so that a mistake in one does not move the rest, which can cut notes off at the end of it. The comment at the top lists the bars whose rhythm did not add up. If you have the piece as MusicXML or MIDI, import that instead.
 
 ## Recording
 

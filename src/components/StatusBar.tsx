@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Music } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { cancelScan, describeProgress, useScanProgress } from "../import/scan";
 import { isTauri } from "../native";
 import { checkForUpdate, useUpdateState, type UpdateState } from "../updates";
 import { LOG_COLOR, type LogEntry } from "./Console";
@@ -65,6 +66,20 @@ function UpdateButton({ onInstall }: { onInstall: () => void }) {
   );
 }
 
+/** How far reading a PDF is, while that is going on */
+function ScanProgress() {
+  const progress = useScanProgress();
+  if (!progress) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-highlight">
+      <span aria-live="polite">{describeProgress(progress)}</span>
+      <Button variant="ghost" size="xs" className="px-2" onClick={() => void cancelScan()}>
+        Cancel
+      </Button>
+    </span>
+  );
+}
+
 // The strip along the bottom of the window
 export function StatusBar({
   latest,
@@ -94,6 +109,7 @@ export function StatusBar({
         </button>
       </Hint>
       <div className="flex min-w-0 max-w-1/2 shrink-0 items-center gap-3">
+        <ScanProgress />
         <UpdateButton onInstall={onInstallUpdate} />
         <Hint label="Show or hide the sheet music" shortcut="Ctrl+Shift+M" side="top">
           <Button

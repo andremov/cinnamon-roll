@@ -402,9 +402,12 @@ name = "cinnamon-roll"
 version = "0.6.0"
 dependencies = [
  "percent-encoding",
+ "reqwest",
  "rosc",
+ "rustls",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

@@ -28,6 +28,7 @@ mod control;
 mod data_folder;
 mod files;
 mod recording;
+mod sheet_reader;
 mod threads;
 mod titlebar;
 
@@ -535,6 +536,7 @@ pub fn run() {
         .manage(agent::Agent::default())
         .manage(closing::Closing::default())
         .manage(recording::Recordings::default())
+        .manage(sheet_reader::SheetReader::default())
         .on_window_event(closing::on_window_event)
         .setup(|app| {
             if let Err(e) = data_folder::move_old(app) {
@@ -589,6 +591,11 @@ pub fn run() {
             recording::recording_finish,
             recording::recording_save,
             recording::recording_recover,
+            sheet_reader::sheet_reader_status,
+            sheet_reader::sheet_reader_install,
+            sheet_reader::sheet_reader_remove,
+            sheet_reader::sheet_reader_cancel,
+            sheet_reader::sheet_reader_read,
             send_osc,
             titlebar::window_controls,
             titlebar::set_title_bar_theme,
@@ -608,8 +615,9 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                // Do not leave Claude Code running, or a control file pointing at a dead port
+                // Do not leave Claude Code or the PDF reader running, or a control file pointing at a dead port
                 app.state::<agent::Agent>().kill();
+                app.state::<sheet_reader::SheetReader>().cancel();
                 if let Ok(file) = control::control_file(app) {
                     let _ = fs::remove_file(file);
                 }

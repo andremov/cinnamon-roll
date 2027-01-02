@@ -221,7 +221,7 @@ function gainOf(notes: Note[]): string {
  * Makes text from a file safe in a comment. A line break in it would end the
  * comment, and what follows would run as code.
  */
-const comment = (text: string) => `// ${text.replace(/[\s\p{C}\p{Zl}\p{Zp}]+/gu, " ").trim().slice(0, 200)}`;
+const comment = (text: string) => `// ${text.replace(/[\s\p{C}\p{Zl}\p{Zp}]+/gu, " ").trim().slice(0, 300)}`;
 
 function writeTrack(track: Track, { bars, flats }: Score, cycle: number): string[] {
   const quote = (lines: Step[][]) => {

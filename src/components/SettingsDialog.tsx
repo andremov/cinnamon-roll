@@ -18,6 +18,7 @@ import { APP_THEMES, editorSettingsFor, getAppTheme, setAppTheme, type AppTheme 
 import { isTauri, openUrl } from "../native";
 import { checkForUpdate, useUpdateState } from "../updates";
 import { getAudioDeviceName, listAudioDevices, listMidiOutputs, setAudioDevice } from "../strudel/setup";
+import { PdfReaderPanel } from "./PdfReaderPanel";
 import { SamplesPanel } from "./SamplesPanel";
 import {
   SettingsGroup,
@@ -46,7 +47,7 @@ interface SettingsDialogProps {
   log: Log;
 }
 
-const SECTIONS = ["Playback", "Audio", "Samples", "MIDI and OSC", "Assistant", "Appearance", "Privacy", "Updates", "Support"] as const;
+const SECTIONS = ["Playback", "Audio", "Samples", "PDF Import", "MIDI and OSC", "Assistant", "Appearance", "Privacy", "Updates", "Support"] as const;
 type Section = (typeof SECTIONS)[number];
 const SHOWN_SECTIONS = SECTIONS.filter((name) => name !== "Privacy" || usageAvailable);
 
@@ -465,6 +466,7 @@ export function SettingsDialog({ open, onClose, onEditorSettingsChange, onInstal
             {section === "Playback" && <PlaybackSettings />}
             {section === "Audio" && <AudioSettings log={log} />}
             {section === "Samples" && <SamplesPanel log={log} />}
+            {section === "PDF Import" && <PdfReaderPanel log={log} />}
             {section === "MIDI and OSC" && <ConnectionSettings log={log} />}
             {section === "Assistant" && <AssistantSettings />}
             {section === "Appearance" && <AppearanceSettings onChange={onEditorSettingsChange} />}

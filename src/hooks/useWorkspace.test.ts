@@ -453,6 +453,32 @@ describe("renaming and deleting", () => {
   });
 });
 
+test("a scan that is done while something else is being written opens in the background", async () => {
+  const workspace = await startWorkspace();
+  const scan = vi.spyOn(await import("../import/scan"), "importScan");
+  const file = { name: "song.pdf", arrayBuffer: async () => new TextEncoder().encode("%PDF").buffer };
+  vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
+    Object.defineProperty(this, "files", { value: [file] });
+    this.onchange!(new Event("change"));
+  });
+  let finish = (_: string[] | null) => {};
+  scan.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+  const importing = workspace.now.importFiles();
+  await settle();
+  workspace.type("mine");
+  finish(["// one", "// two"]);
+  await act(() => importing);
+  expect(workspace.names()).toEqual(["Untitled", "song 1.strudel", "song 2.strudel"]);
+  expect(workspace.now.activeDocument.code).toBe("mine");
+  act(() => workspace.now.activate(workspace.now.documents[2].id));
+  expect(workspace.editor.code()).toBe("// two");
+
+  scan.mockResolvedValue(null);
+  await act(() => workspace.now.importFiles());
+  expect(workspace.names()).toHaveLength(3);
+  expect(workspace.logs.slice(-1)).toEqual(["Did not import song.pdf"]);
+});
+
 test("imports music files as unsaved patterns, and says which one it could not read", async () => {
   const workspace = await startWorkspace();
   // The files of jsdom cannot be read

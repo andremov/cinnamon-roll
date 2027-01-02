@@ -5,7 +5,7 @@ import { parseXml, readMusicXml } from "./musicxml";
 import { toStrudel } from "./toStrudel";
 import { unzip } from "./unzip";
 
-/** What the file picker offers */
+/** What the file picker offers, besides scans */
 export const IMPORT_TYPES = ".mid,.midi,.kar,.musicxml,.xml,.mxl,.abc";
 const MAX_BYTES = 32 * 1024 * 1024;
 
@@ -16,7 +16,7 @@ function decode(bytes: Uint8Array): string {
 }
 
 /** The score inside a zipped MusicXML file */
-async function readMxl(bytes: Uint8Array): Promise<string> {
+export async function readMxl(bytes: Uint8Array): Promise<string> {
   const container = await unzip(bytes, "META-INF/container.xml");
   const path = container && parseXml(decode(container)).querySelector("rootfile")?.getAttribute("full-path");
   const score = path && (await unzip(bytes, path));
@@ -30,24 +30,28 @@ export async function importMusic(name: string, bytes: Uint8Array): Promise<stri
   // Told apart by what is in them, as names can be wrong
   const start = String.fromCharCode(...bytes.subarray(0, 4));
   if (start === "MThd") return toStrudel(readMidi(bytes), name);
-  if (start === "%PDF" || /\.(png|jpe?g|pdf)$/i.test(name)) {
-    throw new Error("Scans and PDFs cannot be read. Export the piece as MusicXML or MIDI instead.");
-  }
   const text = start.startsWith("PK") ? await readMxl(bytes) : decode(bytes);
   if (/^\s*</.test(text)) return toStrudel(readMusicXml(text), name);
   if (/^K:/m.test(text)) return toStrudel(readAbc(text), name);
   throw new Error("This is not a MIDI, MusicXML or ABC file");
 }
 
-/** Asks for music files. Nothing if it is cancelled. */
-export function pickMusicFiles(): Promise<File[]> {
+/** Asks for files of these types. Nothing if it is cancelled. */
+export function pickFiles(types: string): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
-    input.accept = IMPORT_TYPES;
-    input.onchange = () => resolve([...(input.files ?? [])]);
-    input.oncancel = () => resolve([]);
+    input.accept = types;
+    input.hidden = true;
+    const finish = (files: File[]) => {
+      input.remove();
+      resolve(files);
+    };
+    input.onchange = () => finish([...(input.files ?? [])]);
+    input.oncancel = () => finish([]);
+    // Outside the page it can be cleaned up while the picker is open, and the choice is lost
+    document.body.append(input);
     input.click();
   });
 }

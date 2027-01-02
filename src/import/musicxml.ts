@@ -36,7 +36,18 @@ function readPartInfo(info: Element | undefined) {
   };
 }
 
-export function readMusicXml(source: string): Score {
+/** The bars that do not add up in a scan, in the person's words */
+function describeDoubtful(numbers: string[]): string {
+  const shown = numbers.slice(0, 30).join(", ");
+  const more = numbers.length > 30 ? ` and ${numbers.length - 30} more` : "";
+  return `The rhythm did not add up in bar ${shown}${more}, so check those first.`;
+}
+
+/**
+ * Reads a score. One that was `scanned` can have misread rhythms, so there every
+ * bar is held to its time signature, which keeps a mistake from moving the rest.
+ */
+export function readMusicXml(source: string, { scanned = false } = {}): Score {
   const root = parseXml(source).documentElement;
   if (root.localName === "score-timewise") {
     throw new Error("This MusicXML file is ordered by bar (score-timewise). Export it again as score-partwise.");
@@ -48,6 +59,7 @@ export function readMusicXml(source: string): Score {
   const bars: WrittenBar[] = [];
   const parts: Sheet["parts"] = [];
   const notices: string[] = [];
+  const doubtful = new Set<string>();
   let fifths: number | undefined;
 
   root.querySelectorAll(":scope > part").forEach((part, partIndex) => {
@@ -149,9 +161,21 @@ export function readMusicXml(source: string): Score {
         length = Math.max(length, at);
       }
 
-      // Only pickups and bars that say so are short. Elsewhere rests may have been left out.
-      const mayBeShort = barIndex === 0 || measure.getAttribute("implicit") === "yes";
-      const lasts = length > nominal || (mayBeShort && length > 0) ? length : nominal;
+      // Pickups are short, and so is the bar before one is repeated. Elsewhere rests may have been left out.
+      const mayBeShort = barIndex === 0 || repeatEnd !== undefined || measure.getAttribute("implicit") === "yes";
+      const shortened = mayBeShort && length > 0 && length < nominal;
+      if (scanned && length !== nominal && !shortened && length > 0) {
+        doubtful.add(measure.getAttribute("number") || String(barIndex + 1));
+      }
+      if (scanned && length > nominal) {
+        for (const [staff, staffBars] of staves) {
+          const fitting = (staffBars[barIndex] ?? []).filter(({ start }) => start < nominal);
+          for (const note of fitting) note.length = Math.min(note.length, nominal - note.start);
+          staves.get(staff)![barIndex] = fitting;
+        }
+        length = nominal;
+      }
+      const lasts = length > nominal || shortened ? length : nominal;
       const bar = (bars[barIndex] ??= { length: 0, nominal });
       // A part can leave out its rests, so the fullest one decides
       bar.length = Math.max(bar.length, lasts);
@@ -173,6 +197,10 @@ export function readMusicXml(source: string): Score {
   });
 
   if (new Set(tempos).size > 1) notices.push("The tempo changes during this piece. Here it stays the same throughout.");
+  if (scanned) {
+    notices.unshift("Read from a scan by Audiveris, which makes mistakes. Compare it with the original.");
+    if (doubtful.size > 0) notices.push(describeDoubtful([...doubtful]));
+  }
   return toScore({
     title: text(root, "work > work-title") || text(root, "movement-title"),
     bpm: tempos[0] ?? 120,

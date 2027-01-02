@@ -57,6 +57,29 @@ export const listSampleFolders = () => invoke<SampleFolder[]>("list_sample_folde
 export const pickSampleFolder = () => invoke<SampleFolder | null>("pick_sample_folder");
 export const removeSampleFolder = (path: string) => invoke<void>("remove_sample_folder", { path });
 
+// Sheet music in PDFs and pictures
+export interface SheetReaderStatus {
+  /** Whether there is a version for this computer */
+  supported: boolean;
+  installed: boolean;
+  bytes: number;
+}
+/** Arrives as the `sheet-reader-progress` event. Counts bytes or pages, with a total of 0 if it is not known. */
+export interface SheetReaderProgress {
+  stage: "downloading" | "unpacking" | "reading";
+  done: number;
+  total: number;
+}
+export const sheetReaderStatus = () => invoke<SheetReaderStatus>("sheet_reader_status");
+/** Downloads the program that reads sheet music. Fails with "cancelled" if it was stopped. */
+export const sheetReaderInstall = () => invoke<void>("sheet_reader_install");
+export const sheetReaderRemove = () => invoke<void>("sheet_reader_remove");
+/** Stops a download, or reading a file */
+export const sheetReaderCancel = () => invoke<void>("sheet_reader_cancel");
+/** Returns the bytes of a zipped MusicXML file for each piece. Fails with "cancelled" if it was stopped. */
+export const sheetReaderRead = (file: Uint8Array, type: string) =>
+  invoke<number[][]>("sheet_reader_read", file, { headers: { "file-type": type } });
+
 // Audio
 /** Starts a WAV file in the app's recordings folder */
 export const recordingStart = (sampleRate: number) =>

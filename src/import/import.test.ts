@@ -6,7 +6,7 @@ import * as mini from "@strudel/mini";
 import * as webaudio from "@strudel/webaudio";
 import { transpiler } from "@strudel/transpiler";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { importMusic } from "./index";
+import { importMusic, pickFiles } from "./index";
 import { readMidi } from "./midi";
 import { readMusicXml } from "./musicxml";
 import { readAbc } from "./abc";
@@ -171,6 +171,28 @@ describe("MusicXML", () => {
     expect(code).toBe(toStrudel(readMusicXml(source), "tune.mxl"));
   });
 
+  it("joins the last bar of a repeat to the pickup", () => {
+    const score = readMusicXml(
+      xml(
+        `<measure number="0">${START}${pitched("C", 4, 2)}</measure>` +
+          `<measure number="1">${pitched("D", 4, 6)}<barline><repeat direction="backward"/></barline></measure>`
+      )
+    );
+    expect(written(score)).toEqual(["3-4 60", "4-7 62", "7-8 60", "8-11 62"].sort());
+    expect(score.bars.map((bar) => bar / QUARTER)).toEqual([4, 4, 4]);
+  });
+
+  it("holds the bars of a scan to their length, and says which ones were off", () => {
+    const source = xml(
+      `<measure number="1">${START}${pitched("C", 4, 6)}${pitched("D", 4, 4)}${pitched("E", 4, 2)}</measure>` +
+        `<measure number="2">${pitched("F", 4, 8)}</measure><measure number="3">${pitched("G", 4, 6)}</measure>`
+    );
+    const score = readMusicXml(source, { scanned: true });
+    expect(written(score)).toEqual(["0-3 60", "3-4 62", "4-8 65", "8-11 67"].sort());
+    expect(score.notices).toContain("The rhythm did not add up in bar 1, 3, so check those first.");
+    expect(readMusicXml(source).notices).toEqual([]);
+  });
+
   it("puts a pickup at the end of a bar", () => {
     const score = readMusicXml(
       xml(`<measure number="0" implicit="yes">${START}${pitched("C", 4, 2)}</measure><measure number="1">${pitched("D", 4, 8)}</measure>`)
@@ -213,6 +235,16 @@ describe("ABC", () => {
       ["Voice 2", [64, 65]],
     ]);
   });
+});
+
+it("keeps the file input in the page for as long as the picker is open", async () => {
+  vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+  const picking = pickFiles(".mid");
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  expect(input.accept).toBe(".mid");
+  input.dispatchEvent(new Event("cancel"));
+  expect(await picking).toEqual([]);
+  expect(document.querySelector('input[type="file"]')).toBeNull();
 });
 
 it("plays a third ending, and a repeat without a start after numbered endings", () => {
@@ -258,7 +290,6 @@ describe("the code", () => {
 
   it("says why a file cannot be imported", async () => {
     const importText = (name: string, text: string) => importMusic(name, bytes(text));
-    await expect(importText("a.pdf", "%PDF-1.7")).rejects.toThrow("Export the piece as MusicXML or MIDI");
     await expect(importText("a.xml", "<html/>")).rejects.toThrow("not MusicXML");
     await expect(importText("a.txt", "hello")).rejects.toThrow("not a MIDI, MusicXML or ABC file");
     await expect(importMusic("a.mid", midi([]))).rejects.toThrow("no notes");

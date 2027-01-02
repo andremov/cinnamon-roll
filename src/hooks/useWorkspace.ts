@@ -17,7 +17,8 @@ import {
   writeText,
   type DirEntry,
 } from "../native";
-import { importMusic, pickMusicFiles } from "../import";
+import { IMPORT_TYPES, importMusic, pickFiles } from "../import";
+import { importScan, isScan, SCAN_TYPES } from "../import/scan";
 import { useAutoSave } from "@/lib/autoSave";
 import { toEditorLines, toFileLines } from "@/lib/lineEndings";
 
@@ -230,10 +231,11 @@ export function useWorkspace(options: WorkspaceOptions) {
     [commit]
   );
 
-  /** Adds a document in a tab of its own and shows it */
+  /** Adds a document in a tab of its own and shows it, or leaves it in the background */
   const addTab = useCallback(
-    (opened: OpenDocument) => {
-      const { documents } = tabsRef.current;
+    (opened: OpenDocument, { background = false } = {}) => {
+      const { documents, activeId } = tabsRef.current;
+      if (background) return commit({ documents: [...documents, opened], activeId });
       // An untouched new pattern makes way for the file, as it holds nothing to lose
       const untouched = (document: OpenDocument) =>
         document.path === null && document.code === optionsRef.current.blankCode;
@@ -464,12 +466,24 @@ export function useWorkspace(options: WorkspaceOptions) {
 
   /** Turns music files from other programs into new patterns, which are not saved anywhere yet */
   const importFiles = useCallback(async () => {
-    for (const file of await pickMusicFiles()) {
+    for (const file of await pickFiles(isTauri && isWindows ? `${IMPORT_TYPES},${SCAN_TYPES}` : IMPORT_TYPES)) {
       try {
-        const code = await importMusic(file.name, new Uint8Array(await file.arrayBuffer()));
-        const name = `${file.name.replace(/\.[^.]+$/, "")}.strudel`;
-        addTab({ ...newDocument(null, code, name), savedCode: optionsRef.current.blankCode });
-        optionsRef.current.log(`Imported ${file.name}`);
+        const before = getActive();
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const pieces = isScan(file.name, bytes)
+          ? await importScan(file.name, bytes)
+          : [await importMusic(file.name, bytes)];
+        if (!pieces) {
+          optionsRef.current.log(`Did not import ${file.name}`);
+          continue;
+        }
+        // Reading a scan takes a while, and a new tab must not catch what is being typed by then
+        const background = getActive().id !== before.id || getActive().code !== before.code;
+        pieces.forEach((code, i) => {
+          const name = `${file.name.replace(/\.[^.]+$/, "")}${pieces.length > 1 ? ` ${i + 1}` : ""}.strudel`;
+          addTab({ ...newDocument(null, code, name), savedCode: optionsRef.current.blankCode }, { background });
+        });
+        optionsRef.current.log(`Imported ${file.name}${background ? " in a new tab" : ""}`);
       } catch (err) {
         optionsRef.current.log(`Could not import ${file.name}: ${errorText(err)}`, "error");
       }

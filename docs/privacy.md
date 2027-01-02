@@ -21,6 +21,10 @@ Your code, the names of your files, folders and sounds, error messages and assis
 
 The code is in [`src/lib/usage.ts`](../src/lib/usage.ts).
 
+## Sheet music
+
+Importing a PDF or a picture offers to download Audiveris, the program that reads it, from GitHub. Nothing is downloaded until you agree. The reading happens on your computer, and your files are not sent anywhere.
+
 ## The website
 
 [cinnamon-roll.app](https://cinnamon-roll.app) counts visits, clicks on the download buttons and copies of the example pattern. This includes the page you came from, your browser and device type, and your approximate location. It sets no cookies and stores nothing in your browser, so it cannot recognise you on a later visit. It counts nothing if your browser sends Do Not Track.
