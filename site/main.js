@@ -5,6 +5,8 @@ const stillness = matchMedia("(prefers-reduced-motion: reduce)");
 // The video is 8 cycles of the pattern on the page, at 2 seconds a cycle
 const CYCLE_SECONDS = 2;
 const TURNS = 4;
+// How long beats take to fade away at the inner end of the roll, in cycles
+const FADE = 0.3;
 const INK = "#17171a";
 const ICING = "#fff8f0";
 const CINNAMON = "#7a2e0c";
@@ -68,8 +70,8 @@ function drawRoll(position) {
         const ended = Math.max(0, began - length * 0.8);
         const left = TURNS - 0.55 - began;
         if (began <= 0 || left <= 0) continue;
-        // Beats fade away over the last turn, towards the middle of the roll
-        const strength = Math.min(1, left);
+        // Beats fade away just before the inner end of the roll
+        const strength = Math.min(1, left / FADE);
         context.globalAlpha = strength;
         stroke(ended, began, lane, pitch * 0.13, CINNAMON);
         // They are orange while they sound, and cool down over half a cycle
