@@ -2,7 +2,8 @@
 
     python scripts/icon.py
 
-rewrites the files in src-tauri/icons. Needs numpy and Pillow, and npm install.
+rewrites the files in src-tauri/icons, and the roll in the landing page's
+footer. Needs numpy and Pillow, and npm install.
 """
 import shutil
 import subprocess
@@ -97,7 +98,8 @@ def middle(roll):
     return (sx[index].min() + sx[index].max()) / 2, (up[index].min() + up[index].max()) / 2
 
 
-def render(size, roll, scale, ss=2):
+def render(size, roll, scale, ss=2, square=True):
+    """Without the square, the roll and its shadow are on a transparent background"""
     colours = COLOURS
     middle_x, middle_up = middle(roll)
     centre = (0.5 - middle_x * scale, 0.5 + middle_up * scale)
@@ -144,7 +146,13 @@ def render(size, roll, scale, ss=2):
     wide = np.asarray(Image.fromarray(foot).filter(ImageFilter.GaussianBlur(n * .035))) / 255
     near = np.asarray(Image.fromarray(footprint(0, 0, .01)).filter(ImageFilter.GaussianBlur(n * .012))) / 255
     s = (np.clip(wide * .42 + near * .28, 0, 1))[..., None]
-    out = (back * (1 - s) + colours["shadow"] * s).reshape(-1, 3)
+    if square:
+        out = (back * (1 - s) + colours["shadow"] * s).reshape(-1, 3)
+    else:
+        out = np.tile(colours["shadow"], (n * n, 1))
+        alpha = s.reshape(-1).copy()
+        alpha[idx] = 1
+        mask = Image.fromarray((alpha.reshape(n, n) * 255).astype(np.uint8))
     out[idx] = colour.T
     out = Image.fromarray((np.clip(out.reshape(n, n, 3), 0, 1) * 255).astype(np.uint8)).convert("RGBA")
     out.putalpha(mask)
@@ -176,3 +184,6 @@ if __name__ == "__main__":
     images = [(large if size > 32 else small).resize((size, size), Image.LANCZOS) for size in sizes]
     images[0].save(icons / "icon.ico", format="ICO", sizes=[(size, size) for size in sizes], append_images=images[1:])
     images[4].save(icons / "32x32.png")
+
+    bare = render(512, Roll(), 0.4, square=False)
+    bare.crop(bare.getbbox()).resize((320, 282), Image.LANCZOS).save(root / "site" / "media" / "roll.webp", quality=90)

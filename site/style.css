@@ -372,8 +372,15 @@ footer .wrap {
   gap: 2.5rem clamp(2.5rem, 7vw, 6rem);
   padding-block: clamp(3.5rem, 8vw, 6rem);
 }
+.logo {
+  display: block;
+  width: 8.5rem;
+  height: auto;
+  margin-bottom: 1.25rem;
+}
 .notes {
   display: grid;
+  align-content: start;
   gap: 1rem;
   max-width: 36em;
   font-size: 1.0625rem;
