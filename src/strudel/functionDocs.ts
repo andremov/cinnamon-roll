@@ -1,4 +1,5 @@
-// Explains a Strudel function when the mouse rests on its name in the code.
+// Explains a Strudel function, or a symbol in a pattern string, when the mouse
+// rests on it in the code.
 // Strudel has tooltips of its own, but they only show while Ctrl is held, and
 // they also match words in strings and comments.
 import { syntaxTree } from "@codemirror/language";
@@ -6,6 +7,7 @@ import type { EditorState, Extension } from "@codemirror/state";
 import { hoverTooltip } from "@codemirror/view";
 import { extensions } from "@strudel/codemirror";
 import { openUrl } from "../native";
+import { describeSymbol, symbolAt } from "./miniDocs";
 
 interface Completion {
   label: string;
@@ -63,18 +65,26 @@ function openLink(event: MouseEvent) {
   if (/^https?:/i.test(link.href)) openUrl(link.href).catch((err) => console.error(err));
 }
 
-const functionTooltip: Extension = hoverTooltip(
+/** What to say about the code at a position, and the part of the code it is about */
+function explain(state: EditorState, pos: number, side: -1 | 1) {
+  const symbol = symbolAt(state, pos, side);
+  if (symbol) return { from: symbol.from, to: symbol.to, description: describeSymbol(symbol.doc) };
+  const name = nameAt(state, pos, side);
+  const description = name && describeFunction(name.text);
+  return description ? { from: name.from, to: name.to, description } : null;
+}
+
+const codeTooltip: Extension = hoverTooltip(
   (view, pos, side) => {
-    const name = nameAt(view.state, pos, side);
-    const description = name && describeFunction(name.text);
-    if (!description) return null;
+    const found = explain(view.state, pos, side);
+    if (!found) return null;
     return {
-      pos: name.from,
-      end: name.to,
+      pos: found.from,
+      end: found.to,
       create: () => {
         const dom = document.createElement("div");
         dom.className = "strudel-tooltip";
-        dom.append(description);
+        dom.append(found.description);
         dom.addEventListener("click", openLink);
         return { dom };
       },
@@ -84,6 +94,6 @@ const functionTooltip: Extension = hoverTooltip(
 );
 
 /** Puts these tooltips in place of Strudel's, under the same setting. Call it before the editor is made. */
-export function installFunctionTooltips() {
-  extensions.isTooltipEnabled = (on: boolean) => (on ? functionTooltip : []);
+export function installCodeTooltips() {
+  extensions.isTooltipEnabled = (on: boolean) => (on ? codeTooltip : []);
 }

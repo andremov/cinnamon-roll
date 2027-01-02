@@ -333,7 +333,7 @@ function AppearanceSettings({ onChange }: { onChange: (settings: Partial<EditorS
             onCheckedChange={(isLineWrappingEnabled) => update({ isLineWrappingEnabled })}
           />
         </SettingsRow>
-        <SettingsRow label="Explain functions on hover">
+        <SettingsRow label="Explain code on hover">
           <Switch
             checked={settings.isTooltipEnabled}
             onCheckedChange={(isTooltipEnabled) => update({ isTooltipEnabled })}
