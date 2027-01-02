@@ -145,14 +145,14 @@ fetch(video.dataset.src)
   });
 
 // Themes: four pictures of the same moment, split by slanted lines. Hovering
-// over a split or tapping it shows that picture in full.
+// over a split shows that picture in full until the mouse leaves. Tapping one
+// shows it, and tapping again goes back.
 const splits = $(".splits");
 const themes = [...splits.children];
 // How far the lines lean over the picture's height, as a part of its width
 const LEAN = (Math.tan((22 * Math.PI) / 180) * 990) / 1920;
 let shown = null;
-/** The split that was closed with a click. It stays closed while the mouse is on it. */
-let dismissed = null;
+let lastPointer = null;
 let openedByFocus = false;
 
 function showTheme(theme) {
@@ -169,21 +169,21 @@ function themeAt({ clientX, clientY }) {
 
 splits.addEventListener("pointermove", (event) => {
   if (event.pointerType !== "mouse" || shown) return;
-  const theme = themeAt(event);
-  if (theme === dismissed) return;
-  dismissed = null;
-  showTheme(theme);
+  showTheme(themeAt(event));
 });
 splits.addEventListener("pointerleave", (event) => {
-  if (event.pointerType !== "mouse") return;
-  dismissed = null;
-  showTheme(null);
+  if (event.pointerType === "mouse") showTheme(null);
+});
+splits.addEventListener("pointerdown", (event) => {
+  lastPointer = event.pointerType;
 });
 splits.addEventListener("click", (event) => {
   // A click from the keyboard has no position
-  const theme = event.detail === 0 ? event.target.closest("button") : themeAt(event);
-  dismissed = shown ? theme : null;
-  showTheme(shown ? null : theme);
+  const fromKeyboard = event.detail === 0;
+  const theme = fromKeyboard ? event.target.closest("button") : themeAt(event);
+  // The mouse has already opened it by hovering, so a click leaves it open
+  if (!fromKeyboard && lastPointer === "mouse") showTheme(shown ?? theme);
+  else showTheme(shown ? null : theme);
 });
 splits.addEventListener("focusin", (event) => {
   openedByFocus = event.target.matches(":focus-visible");
