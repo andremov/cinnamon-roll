@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ElementType } from "react";
 import { DropdownMenu, Menubar } from "radix-ui";
-import type { MenuEntry, MenuGroup } from "../hooks/useMenus";
+import { ChevronRight } from "lucide-react";
+import type { ContextMenuEntry, MenuEntry, MenuGroup, Point } from "../hooks/useMenus";
 
 const CONTENT =
   "z-50 max-w-80 min-w-48 rounded-md border bg-popover p-1 text-popover-foreground shadow-[0_8px_24px_var(--color-shade)] select-none animate-in fade-in-0 duration-100";
@@ -115,9 +116,36 @@ export function MenuBar({ menus }: { menus: MenuGroup[] }) {
   );
 }
 
-/** The right-click menu, for the whole window. `entriesFor` says what is in it for an element. */
-export function ContextMenu({ entriesFor }: { entriesFor: (target: Element) => MenuEntry[] }) {
-  const [menu, setMenu] = useState({ id: 0, x: 0, y: 0, entries: [] as MenuEntry[] });
+/** Entries of the right-click menu, some of which open a menu of their own */
+function ContextEntries({ entries, onChoose }: { entries: ContextMenuEntry[]; onChoose: EntriesProps["onChoose"] }) {
+  return entries.map((entry, index) =>
+    entry !== "separator" && "entries" in entry ? (
+      <DropdownMenu.Sub key={index}>
+        <DropdownMenu.SubTrigger className={`${ITEM} data-[state=open]:bg-highlight-surface data-[state=open]:text-highlight`}>
+          <span className="flex-1 truncate">{entry.label}</span>
+          <ChevronRight className="size-3.5 opacity-65" />
+        </DropdownMenu.SubTrigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.SubContent className={CONTENT} sideOffset={4} collisionPadding={6}>
+            <ContextEntries entries={entry.entries} onChoose={onChoose} />
+          </DropdownMenu.SubContent>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Sub>
+    ) : (
+      <Entries
+        key={index}
+        entries={[entry]}
+        Item={DropdownMenu.Item}
+        Separator={DropdownMenu.Separator}
+        onChoose={onChoose}
+      />
+    )
+  );
+}
+
+/** The right-click menu, for the whole window. `entriesFor` says what is in it for an element, clicked at a point. */
+export function ContextMenu({ entriesFor }: { entriesFor: (target: Element, point: Point) => ContextMenuEntry[] }) {
+  const [menu, setMenu] = useState({ id: 0, x: 0, y: 0, entries: [] as ContextMenuEntry[] });
   const [open, setOpen] = useState(false);
   const focus = useMenuFocus();
   const change = (next: boolean) => {
@@ -132,7 +160,7 @@ export function ContextMenu({ entriesFor }: { entriesFor: (target: Element) => M
       event.preventDefault();
       const target = event.target as Element;
       if (target.closest('[role="menu"]')) return;
-      const entries = latest.current.entriesFor(target);
+      const entries = latest.current.entriesFor(target, { x: event.clientX, y: event.clientY });
       latest.current.change(entries.length > 0);
       if (entries.length > 0) setMenu(({ id }) => ({ id: id + 1, x: event.clientX, y: event.clientY, entries }));
     };
@@ -162,12 +190,7 @@ export function ContextMenu({ entriesFor }: { entriesFor: (target: Element) => M
           collisionPadding={6}
           onCloseAutoFocus={focus.onCloseAutoFocus}
         >
-          <Entries
-            entries={menu.entries}
-            Item={DropdownMenu.Item}
-            Separator={DropdownMenu.Separator}
-            onChoose={focus.choose}
-          />
+          <ContextEntries entries={menu.entries} onChoose={focus.choose} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

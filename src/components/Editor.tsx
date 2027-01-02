@@ -3,18 +3,20 @@ import { indentLess, insertTab, redo, redoDepth, undo, undoDepth } from "@codemi
 import { EditorState, StateEffect, Transaction } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import {
+  BlockWidget,
   StrudelMirror,
   codemirrorSettings,
   updateMiniLocations,
   updateSliderWidgets,
   updateWidgets,
 } from "@strudel/codemirror";
-import { transpiler } from "@strudel/transpiler";
+import { getWidgetID, transpiler } from "@strudel/transpiler";
 import { getAudioContext, webaudioOutput } from "@strudel/webaudio";
 import { MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { insertSound } from "@/lib/insertSound";
 import { createLiveUpdate } from "@/lib/liveUpdate";
+import { patternActionsAt, type PatternAction, type PatternActions } from "@/lib/patternActions";
 import { reloadEdit } from "@/lib/reloadEdit";
 import { watchSelection, type SelectionAnchor } from "@/lib/selectionWatcher";
 import { installCodeTooltips } from "../strudel/functionDocs";
@@ -44,6 +46,10 @@ export interface EditorHandle {
   insert(code: string): void;
   /** Puts a sound at the cursor: only its name inside a string, and the code that plays it elsewhere */
   insertSound(sound: SoundCode, n: number): void;
+  /** What can be added to the pattern at a point in the window */
+  patternActionsAt(point: { x: number; y: number }): PatternActions;
+  /** Carries out one of those, unless the code has changed since */
+  applyPatternAction(action: PatternAction): void;
   /**
    * Switches the editor to another open document. Each document keeps its own
    * undo history and cursor; `code` is used when the editor has not shown the
@@ -129,6 +135,12 @@ const tabKeys = [
 
 installCodeTooltips();
 
+// Strudel says that all inline visuals are the same one. With two of them, the
+// editor then draws one in the place of the other and loses the code between.
+BlockWidget.prototype.eq = function (this: any, other: any) {
+  return getWidgetID(this.widgetConfig) === getWidgetID(other.widgetConfig);
+};
+
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Where the transpiler found notes to highlight, and the visuals and sliders to draw */
@@ -182,6 +194,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
   const reportedErrorRef = useRef<unknown>(undefined);
   const playedCodeRef = useRef("");
   const historyRef = useRef<EditHistory>({ canUndo: false, canRedo: false });
+  /** The code that the last pattern actions were worked out for */
+  const actionsDocRef = useRef<EditorState["doc"] | null>(null);
   const liveUpdateRef = useRef<ReturnType<typeof createLiveUpdate> | null>(null);
 
   useEffect(() => {
@@ -331,6 +345,18 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         const view = mirrorRef.current?.editor;
         if (!view) return;
         view.dispatch(insertSound(view.state, sound, n));
+        view.focus();
+      },
+      patternActionsAt: (point) => {
+        const view = mirrorRef.current?.editor;
+        if (!view) return { visuals: [], effects: [], slider: null };
+        actionsDocRef.current = view.state.doc;
+        return patternActionsAt(view.state, view.posAtCoords(point, false));
+      },
+      applyPatternAction: ({ edit }) => {
+        const view = mirrorRef.current?.editor;
+        if (!view || view.state.doc !== actionsDocRef.current) return;
+        view.dispatch(edit);
         view.focus();
       },
       getSelection: () => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Menu, type MenuItemOptions, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
 import { copy, cut, paste, selectAll, undoInField } from "../lib/clipboard";
+import type { PatternAction, PatternActions } from "../lib/patternActions";
 import { baseName, closeWindow, isMac, isTauri } from "../native";
 
 export interface MenuActions {
@@ -30,11 +31,20 @@ export interface MenuActions {
   toggleAgent: () => void;
   closeTab: () => void;
   askAboutSelection: () => void;
+  /** What can be added to the code at a point in the window */
+  patternActionsAt: (point: Point) => PatternActions;
+  applyPatternAction: (action: PatternAction) => void;
   openSettings: () => void;
 }
 
 /** The actions that are about one file in the tree */
 type FileAction = "openPath" | "renameFile" | "duplicateFile" | "deleteFile";
+type PatternMenuAction = "patternActionsAt" | "applyPatternAction";
+
+export interface Point {
+  x: number;
+  y: number;
+}
 
 export interface MenuItem {
   label: string;
@@ -47,6 +57,13 @@ export interface MenuItem {
   boundByWindow?: boolean;
 }
 export type MenuEntry = MenuItem | "separator";
+
+/** A menu inside a right-click menu */
+export interface Submenu {
+  label: string;
+  entries: MenuEntry[];
+}
+export type ContextMenuEntry = MenuEntry | Submenu;
 
 export interface MenuGroup {
   label: string;
@@ -81,7 +98,7 @@ export function useMenus(actions: MenuActions, { assistant }: { assistant: boole
   actionsRef.current = actions;
 
   const menus = useMemo(() => {
-    const run = (name: Exclude<keyof MenuActions, FileAction>) => () => actionsRef.current[name]();
+    const run = (name: Exclude<keyof MenuActions, FileAction | PatternMenuAction>) => () => actionsRef.current[name]();
 
     const play: MenuItem = { label: "Play", shortcut: "Ctrl+Enter", run: run("play"), boundByWindow: true };
     const stop: MenuItem = { label: "Stop", shortcut: "Ctrl+.", run: run("stop"), boundByWindow: true };
@@ -150,10 +167,24 @@ export function useMenus(actions: MenuActions, { assistant }: { assistant: boole
       },
     ];
 
-    /** The right-click menu for an element. Empty if there is nothing to do there. */
-    const contextMenu = (target: Element): MenuEntry[] => {
+    const patternMenu = (point: Point): ContextMenuEntry[] => {
+      const { visuals, effects, slider } = actionsRef.current.patternActionsAt(point);
+      const toItem = (action: PatternAction): MenuItem => ({
+        label: action.label,
+        run: () => actionsRef.current.applyPatternAction(action),
+      });
+      const entries: ContextMenuEntry[] = [
+        ...(slider ? [toItem(slider)] : []),
+        ...(effects.length ? [{ label: "Add Effect", entries: effects.map(toItem) }] : []),
+        ...(visuals.length ? [{ label: "Add Visual", entries: visuals.map(toItem) }] : []),
+      ];
+      return entries.length ? [...entries, "separator"] : [];
+    };
+
+    /** The right-click menu for an element, clicked at a point. Empty if there is nothing to do there. */
+    const contextMenu = (target: Element, point: Point): ContextMenuEntry[] => {
       if (target.closest('[data-pane="editor"]')) {
-        return [...CLIPBOARD, ...ask, "separator", play, stop];
+        return [...patternMenu(point), ...CLIPBOARD, ...ask, "separator", play, stop];
       }
       // Before the file tree, where a name can be typed
       if (target.closest("textarea, input")) return CLIPBOARD;

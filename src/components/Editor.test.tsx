@@ -139,6 +139,21 @@ it("shows visuals and sliders only in the document that plays", async () => {
   expect(marks()).toEqual([0, 0]);
 });
 
+it("shows several visuals, each below its own pattern", async () => {
+  const code = '$: note("c3")._pianoroll()\n$: s("sine")._scope()\n$: s("saw")._scope()';
+  const { editor, container } = mount(code);
+  await play(editor, code);
+  const shown = [...container.querySelector(".cm-content")!.children].map((element) => element.id || element.textContent);
+  expect(shown.filter(Boolean)).toEqual([
+    '$: note("c3")._pianoroll()',
+    expect.stringContaining("_pianoroll_0"),
+    '$: s("sine")._scope()',
+    expect.stringContaining("_scope_0"),
+    '$: s("saw")._scope()',
+    expect.stringContaining("_scope_1"),
+  ]);
+});
+
 it("shows the marks of a document that was run from elsewhere once it is opened", async () => {
   const { editor, container } = mount("silence");
   const code = 's("sine").gain(slider(0.5))._punchcard()';

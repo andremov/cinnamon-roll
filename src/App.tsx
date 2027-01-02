@@ -20,7 +20,7 @@ import { AssistantEditorContext, useAssistantEditor } from "./hooks/useAssistant
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UnsavedDialog } from "./components/UnsavedDialog";
 import { useControl } from "./hooks/useControl";
-import { systemMenuBar, useMenus } from "./hooks/useMenus";
+import { systemMenuBar, useMenus, type MenuActions } from "./hooks/useMenus";
 import { useRecorder } from "./hooks/useRecorder";
 import { useTitleBar } from "./hooks/useTitleBar";
 import { useResizable } from "./hooks/useResizable";
@@ -235,7 +235,7 @@ export default function App() {
   });
 
   useTitleBar();
-  const menuActions = {
+  const menuActions: MenuActions = {
     newFile: workspace.newFile,
     openFile: workspace.openFile,
     importFiles: workspace.importFiles,
@@ -260,6 +260,8 @@ export default function App() {
     toggleAgent,
     closeTab: workspace.closeActive,
     askAboutSelection,
+    patternActionsAt: (point) => editorRef.current?.patternActionsAt(point) ?? { visuals: [], effects: [], slider: null },
+    applyPatternAction: (action) => editorRef.current?.applyPatternAction(action),
     openSettings,
   };
   const menus = useMenus(menuActions, { assistant: assistantEnabled });

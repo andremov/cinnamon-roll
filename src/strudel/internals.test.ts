@@ -10,7 +10,7 @@ import * as draw from "@strudel/draw";
 import * as midi from "@strudel/midi";
 import * as mini from "@strudel/mini";
 import * as tonal from "@strudel/tonal";
-import { evaluate, transpiler } from "@strudel/transpiler";
+import { getWidgetID, evaluate, transpiler } from "@strudel/transpiler";
 import * as webaudio from "@strudel/webaudio";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,10 +33,10 @@ beforeEach(() => {
 
 describe("what the app imports", () => {
   const functions: [string, Record<string, unknown>, string[]][] = [
-    ["codemirror", codemirror, ["StrudelMirror", "updateMiniLocations", "updateWidgets", "updateSliderWidgets"]],
+    ["codemirror", codemirror, ["StrudelMirror", "updateMiniLocations", "updateWidgets", "updateSliderWidgets", "BlockWidget"]],
     ["core", core, ["evalScope", "logger", "register", "parseNumeral", "isNote", "noteToMidi"]],
     ["midi", midi, ["enableWebMidi"]],
-    ["transpiler", { transpiler }, ["transpiler"]],
+    ["transpiler", { transpiler, getWidgetID }, ["transpiler", "getWidgetID"]],
     [
       "webaudio",
       webaudio,
