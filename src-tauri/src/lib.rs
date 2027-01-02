@@ -25,6 +25,7 @@ use tauri_plugin_dialog::DialogExt;
 mod agent;
 mod closing;
 mod control;
+mod data_folder;
 mod files;
 mod recording;
 mod threads;
@@ -536,6 +537,9 @@ pub fn run() {
         .manage(recording::Recordings::default())
         .on_window_event(closing::on_window_event)
         .setup(|app| {
+            if let Err(e) = data_folder::move_old(app) {
+                data_folder::report_and_exit(&e);
+            }
             let handle = app.handle().clone();
             let settings = load_settings(&handle);
             // Let the webview load audio from the library and the user's sample folders

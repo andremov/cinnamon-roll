@@ -9,9 +9,8 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-/// The app was first called Strudel Desktop. Its id stays, since it names the
-/// folders holding people's settings and samples.
-const APP_ID: &str = "com.strudel-desktop.app";
+/// The identifier in tauri.conf.json, which names the app's folders
+const APP_ID: &str = "cinnamon-roll";
 
 const HELP: &str = "strudel - control a running Cinnamon Roll window
 

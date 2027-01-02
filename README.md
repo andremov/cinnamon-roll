@@ -54,7 +54,7 @@ The list next to the send button, or Settings > Assistant, picks the Claude mode
 
 ## Recording
 
-Stopping a recording asks where to save it. Until then it is in the `recordings` folder of the app's data folder, `%APPDATA%\com.strudel-desktop.app` on Windows, and cancelling the dialog leaves it there. The app does not clear out that folder.
+Stopping a recording asks where to save it. Until then it is in the `recordings` folder of the app's data folder, `%APPDATA%\cinnamon-roll` on Windows, and cancelling the dialog leaves it there. The app does not clear out that folder.
 
 If the app closes or crashes while recording, all but the last half second or so is kept, and the console says where it is at the next launch. A recording that cannot be written, because the disk is full for example, stops and keeps what it has. So does one that reaches 4 GB, the most a WAV file can hold: a little over six hours at 48 kHz.
 
