@@ -11,6 +11,7 @@ import { createOscScope } from "./osc";
 import { installSampleCache } from "./sampleCache";
 import { registerSampleFolders, registerSamplePacks, SAMPLE_PACKS } from "./samples";
 import { isSoundName } from "./sounds";
+import { routeThroughVolume } from "./volume";
 
 // Must run before Strudel fetches anything so every sample request is cached
 installSampleCache();
@@ -41,11 +42,11 @@ export function prebake(): Promise<void> {
 }
 
 /** Starts the audio engine on the saved output device. Safe to call repeatedly. */
-export function initAudio(): Promise<void> {
-  const ready: Promise<void> = (audioReady ??= webaudio.initAudio({
+export async function initAudio(): Promise<void> {
+  await (audioReady ??= webaudio.initAudio({
     audioDeviceName: getAudioDeviceName() ?? undefined,
   }));
-  return ready;
+  routeThroughVolume();
 }
 
 export function getAudioDeviceName(): string | null {

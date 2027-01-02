@@ -12,6 +12,7 @@ Cinnamon Roll was called Strudel Desktop until version 0.2.1.
 - **Finds sounds.** The Sounds tab of the sidebar (Ctrl+Shift+U) lists every drum machine, sample, synth and folder sound. Search it, click a sound to hear it, and step through its variations. Insert puts the sound in the code at the cursor: only its name inside a string, or a whole `s("...")` elsewhere. From the keyboard, the up and down arrows pick a sound, Enter plays it, Shift+Enter inserts it and Escape clears the search. In the list itself, left and right change the variation. Previews leave the playing pattern alone and are not recorded.
 - **Keeps samples on disk.** Every sound is saved to a library folder the first time it plays and loads from there afterwards. Whole packs can be downloaded under Settings > Samples, and your own sample folders can be added.
 - **Talks to other gear.** `.midi()` sends MIDI, and `.osc()` sends OSC over UDP directly, with no bridge program.
+- **Has its own volume.** The slider in the top bar sets how loud patterns and previews are, and the button beside it mutes them. It is remembered between launches. Recordings are made at full level whatever it is set to, and MIDI and OSC are not affected.
 - **Records.** The record button captures the master output to a WAV file. The audio is written to disk as it plays, so cancelling the save dialog or a crash does not lose it.
 
 ## Recording

@@ -5,6 +5,7 @@ import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { CycleMeter } from "./CycleMeter";
 import { MenuBar } from "./Menus";
+import { VolumeControl } from "./VolumeControl";
 import type { MenuGroup } from "../hooks/useMenus";
 import { ownTitleBar, resizeWindowFromTop } from "../hooks/useTitleBar";
 import { isMac } from "../native";
@@ -76,9 +77,9 @@ function TempoField({ bpm, onChange }: { bpm: number; onChange: (bpm: number) =>
 }
 
 // The bar across the top of the window: the main menus, playback in the
-// middle, and the sidebar button at the end. On Windows and macOS it is also
-// the window's title bar: the window is dragged by it, and the system draws
-// its own buttons over one end (see hooks/useTitleBar.ts).
+// middle, and the volume and the sidebar button at the end. On Windows and
+// macOS it is also the window's title bar: the window is dragged by it, and the
+// system draws its own buttons over one end (see hooks/useTitleBar.ts).
 export function TopBar(props: TopBarProps) {
   return (
     // Where the bar is the title bar, the window is dragged by it and the
@@ -169,6 +170,7 @@ export function TopBar(props: TopBarProps) {
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-1.5">
+        <VolumeControl />
         <Hint label={props.sidebarOpen ? "Hide sidebar" : "Show sidebar"} shortcut="Ctrl+B">
           <Button
             variant="ghost"

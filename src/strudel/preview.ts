@@ -5,6 +5,7 @@ import { isNote, noteToMidi } from "@strudel/core";
 import { getAudioContext, getLoadedBuffer, getSampleInfo, getSound } from "@strudel/webaudio";
 import { initAudio } from "./setup";
 import type { SoundEntry } from "./sounds";
+import { getSpeakers } from "./volume";
 
 /** Middle C, or the nearest note an instrument has a recording of */
 const PREVIEW_NOTE = 60;
@@ -100,11 +101,12 @@ export async function previewSound(key: string, n: number): Promise<void> {
     }
   }
 
-  // Straight to the speakers. Strudel's own output is what gets recorded, and
-  // it puts the effects of the playing pattern on everything that shares a channel.
+  // Past Strudel's own output, straight to the app's volume. That output is
+  // what gets recorded, and it puts the effects of the playing pattern on
+  // everything that shares a channel.
   const output = ctx.createGain();
   output.gain.value = LEVEL;
-  output.connect(ctx.destination);
+  output.connect(getSpeakers());
   let cut: (() => void) | null = null;
   const onEnded = () => {
     output.disconnect();

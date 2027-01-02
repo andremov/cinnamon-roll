@@ -9,13 +9,14 @@ import {
 import { beforeEach, expect, it, vi } from "vitest";
 import type { FakeAudioContext, FakeNode } from "../test/webAudio";
 import { previewSound, previewValue, stopPreview } from "./preview";
+import { getSpeakers } from "./volume";
 
 const fetchMock = vi.fn();
 const ctx = getAudioContext() as unknown as FakeAudioContext;
 const sources = () => ctx.createBufferSource.mock.results.map(({ value }) => value as FakeNode);
-/** The volume knobs connected straight to the speakers, one for each preview */
+/** The gains connected to the app's volume, one for each preview */
 const outputs = () =>
-  ctx.createGain.mock.results.map(({ value }) => value as FakeNode).filter((node) => node.outputs.includes(ctx.destination));
+  ctx.createGain.mock.results.map(({ value }) => value as FakeNode).filter((node) => node.outputs.includes(getSpeakers()));
 
 let nextFile = 0;
 /** Registers a sound under a new URL, since Strudel remembers every file it has loaded */
