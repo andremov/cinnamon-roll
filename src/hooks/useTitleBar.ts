@@ -20,6 +20,7 @@ export function useTitleBar() {
       windowControls()
         .then((controls) => {
           root.style.setProperty("--window-controls-width", `${controls.width}px`);
+          root.style.setProperty("--window-overhang", `${controls.overhang}px`);
           root.toggleAttribute("data-maximized", controls.maximized);
         })
         .catch((err) => console.error("Failed to measure the window buttons:", err));

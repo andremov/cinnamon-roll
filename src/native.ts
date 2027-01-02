@@ -109,6 +109,8 @@ export interface WindowControls {
   width: number;
   height: number;
   maximized: boolean;
+  /** Height in CSS pixels of the page's top that a maximized window hangs off the screen, or 0 */
+  overhang: number;
 }
 export const windowControls = () => invoke<WindowControls>("window_controls");
 /** Sets the colour (0xRRGGBB) behind the system's window buttons on Windows, and whether their glyphs are light */

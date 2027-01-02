@@ -18,6 +18,9 @@ pub struct WindowControls {
     width: f64,
     height: f64,
     maximized: bool,
+    /// How much of the page's top is off the screen, in CSS pixels. Only a
+    /// maximized window has any.
+    overhang: f64,
 }
 
 #[tauri::command]
@@ -69,7 +72,7 @@ mod imp {
     use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, GetWindow, GetWindowLongW, GetWindowRect, IsZoomed, SetWindowPos, GWL_STYLE, GW_CHILD,
-        GW_HWNDNEXT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CYCAPTION, SM_CYSIZEFRAME, SWP_FRAMECHANGED,
+        GW_HWNDNEXT, NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CYCAPTION, SM_CYSIZEFRAME, SWP_FRAMECHANGED,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_ACTIVATE, WM_DPICHANGED, WM_ERASEBKGND,
         WM_NCCALCSIZE, WM_NCHITTEST, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_NCXBUTTONDBLCLK, WM_SIZE, WS_CAPTION,
     };
@@ -118,10 +121,12 @@ mod imp {
                 return WindowControls::default();
             };
             let scale = GetDpiForWindow(hwnd).max(96) as f64 / 96.0;
+            let maximized = IsZoomed(hwnd).as_bool();
             WindowControls {
                 width: (hole.right - hole.left) as f64 / scale,
                 height: (hole.bottom - hole.top) as f64 / scale,
-                maximized: IsZoomed(hwnd).as_bool(),
+                maximized,
+                overhang: if maximized { frame_thickness(hwnd) as f64 / scale } else { 0.0 },
             }
         }
     }
@@ -177,31 +182,6 @@ mod imp {
         })
     }
 
-    /// The button under a WM_NCHITTEST point in a maximized window. The system
-    /// still draws the buttons there, but DwmDefWindowProc does not find them.
-    unsafe fn maximized_button_at(hwnd: HWND, lparam: LPARAM) -> Option<u32> {
-        if !IsZoomed(hwnd).as_bool() {
-            return None;
-        }
-        let area = button_area(hwnd)?;
-        // Signed, as a screen left of or above the main one has negative positions
-        let mut point = [POINT {
-            x: (lparam.0 & 0xFFFF) as i16 as i32,
-            y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
-        }];
-        MapWindowPoints(None, Some(hwnd), &mut point);
-        let [POINT { x, y }] = point;
-        if x < area.left || x >= area.right || y < area.top || y >= area.bottom {
-            return None;
-        }
-        // Three buttons of the same width
-        Some(match (x - area.left) * 3 / (area.right - area.left) {
-            0 => HTMINBUTTON,
-            1 => HTMAXBUTTON,
-            _ => HTCLOSE,
-        })
-    }
-
     /// Clips the webview so it does not cover the buttons
     unsafe fn cut_hole(hwnd: HWND) {
         let hole = button_area(hwnd);
@@ -247,21 +227,18 @@ mod imp {
                 if DwmDefWindowProc(hwnd, msg, wparam, lparam, &mut result).as_bool() {
                     return result;
                 }
-                if msg == WM_NCHITTEST {
-                    if let Some(button) = maximized_button_at(hwnd, lparam) {
-                        return LRESULT(button as isize);
-                    }
-                }
                 DefSubclassProc(hwnd, msg, wparam, lparam)
             }
             // Keep the side and bottom borders, and give the title bar's
-            // height to the page
+            // height to the page. The page has to start at the window's very
+            // top, or DwmDefWindowProc stops finding the buttons. In a
+            // maximized window that is off the screen, so the page leaves the
+            // overhang empty (see src/hooks/useTitleBar.ts).
             WM_NCCALCSIZE if wparam.0 != 0 && has_title_bar(hwnd) => {
                 let params = &mut *(lparam.0 as *mut NCCALCSIZE_PARAMS);
                 let top = params.rgrc[0].top;
                 let result = DefSubclassProc(hwnd, msg, wparam, lparam);
-                let overhang = if IsZoomed(hwnd).as_bool() { frame_thickness(hwnd) } else { 0 };
-                params.rgrc[0].top = top + overhang;
+                params.rgrc[0].top = top;
                 result
             }
             // The extended frame only shows through black

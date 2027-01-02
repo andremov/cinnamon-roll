@@ -260,6 +260,11 @@ html[data-scheme="dark"] {
     @apply h-full overflow-hidden;
   }
 
+  /* A maximized window on Windows hangs off the top of the screen by this much */
+  #root {
+    padding-top: var(--window-overhang, 0px);
+  }
+
   body {
     @apply bg-base font-sans text-foreground antialiased;
   }
