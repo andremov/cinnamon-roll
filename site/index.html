@@ -3,21 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cinnamon Roll, a desktop editor for Strudel</title>
-<meta name="description" content="Live-code music with Strudel in a Windows app. Your patterns are files on your computer, samples load from disk, and recording is built in. Free and open source.">
+<title>Cinnamon Roll: a desktop app for Strudel live coding</title>
+<meta name="description" content="Live-code music with Strudel in a free, open source Windows app. Patterns are files on your computer, samples play offline, and recording is built in.">
+<link rel="canonical" href="https://cinnamon-roll.app/">
+<meta name="robots" content="max-image-preview:large">
 <meta name="theme-color" content="#ff5a1f">
-<meta property="og:title" content="Cinnamon Roll">
-<meta property="og:description" content="Live-code music with Strudel in a Windows app. Free and open source.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Cinnamon Roll">
+<meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://cinnamon-roll.app/">
+<meta property="og:title" content="Cinnamon Roll: a desktop app for Strudel live coding">
+<meta property="og:description" content="Live-code music with Strudel in a free, open source Windows app. Patterns are files, samples play offline, and recording is built in.">
 <meta property="og:image" content="https://cinnamon-roll.app/media/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The name Cinnamon Roll on orange, beside a music pattern drawn as a spiral.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://cinnamon-roll.app/">
-<link rel="icon" href="media/icon.png">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/media/icon.png" type="image/png" sizes="256x256">
+<link rel="apple-touch-icon" href="/media/apple-touch-icon.png">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://cinnamon-roll.app/#website",
+      "url": "https://cinnamon-roll.app/",
+      "name": "Cinnamon Roll",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://cinnamon-roll.app/#app",
+      "name": "Cinnamon Roll",
+      "description": "An unofficial desktop editor for live-coding music with Strudel.",
+      "url": "https://cinnamon-roll.app/",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Windows",
+      "downloadUrl": "https://github.com/andremov/cinnamon-roll/releases/latest",
+      "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+      "sameAs": "https://github.com/andremov/cinnamon-roll",
+      "image": "https://cinnamon-roll.app/media/icon.png",
+      "screenshot": "https://cinnamon-roll.app/media/theme-faceplate.webp",
+      "featureList": [
+        "Strudel patterns saved as files",
+        "Samples kept on disk for offline use",
+        "WAV recording",
+        "MIDI and OSC output",
+        "Searchable sound library"
+      ],
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@type": "VideoObject",
+      "name": "A Strudel pattern playing in Cinnamon Roll",
+      "description": "A pattern called Late bake playing in Cinnamon Roll. The code that is sounding is outlined, and its notes scroll past underneath.",
+      "thumbnailUrl": "https://cinnamon-roll.app/media/demo-poster.webp",
+      "contentUrl": "https://cinnamon-roll.app/media/demo.mp4",
+      "uploadDate": "2027-01-01T23:52:52-05:00",
+      "duration": "PT16S",
+      "about": { "@id": "https://cinnamon-roll.app/#app" }
+    }
+  ]
+}
+</script>
 </head>
 <body>
 
@@ -56,7 +110,7 @@
         </div>
         <div>
           <dt>Samples stay on disk</dt>
-          <dd>Each sound is saved the first time it plays and loads from your computer after that. You can download whole packs before a gig, and add folders of your own.</dd>
+          <dd>Each sound is saved the first time it plays and loads from your computer after that, even offline. You can download whole packs before a gig, and add folders of your own.</dd>
         </div>
         <div>
           <dt>Recording is built in</dt>
@@ -78,10 +132,10 @@
     <h2 id="themes">It comes in four themes</h2>
     <p>Faceplate, Tape room, Daylight and Afterhours. Hover over one or tap it to see all of it.</p>
     <div class="splits">
-      <button type="button" aria-pressed="false"><img src="media/theme-faceplate.webp" width="1920" height="990" loading="lazy" alt="Faceplate theme"></button>
-      <button type="button" aria-pressed="false"><img src="media/theme-tape-room.webp" width="1920" height="990" loading="lazy" alt="Tape room theme"></button>
-      <button type="button" aria-pressed="false"><img src="media/theme-daylight.webp" width="1920" height="990" loading="lazy" alt="Daylight theme"></button>
-      <button type="button" aria-pressed="false"><img src="media/theme-afterhours.webp" width="1920" height="990" loading="lazy" alt="Afterhours theme"></button>
+      <button type="button" aria-pressed="false"><img src="media/theme-faceplate.webp" width="1920" height="990" loading="lazy" alt="Cinnamon Roll in the Faceplate theme"></button>
+      <button type="button" aria-pressed="false"><img src="media/theme-tape-room.webp" width="1920" height="990" loading="lazy" alt="Cinnamon Roll in the Tape room theme"></button>
+      <button type="button" aria-pressed="false"><img src="media/theme-daylight.webp" width="1920" height="990" loading="lazy" alt="Cinnamon Roll in the Daylight theme"></button>
+      <button type="button" aria-pressed="false"><img src="media/theme-afterhours.webp" width="1920" height="990" loading="lazy" alt="Cinnamon Roll in the Afterhours theme"></button>
     </div>
   </section>
 
@@ -137,6 +191,7 @@ stack(
     </div>
     <div class="notes">
       <p>Windows may say it doesn't recognize the app, because the installer isn't signed with a paid certificate. Choose <b>More info</b>, then <b>Run anyway</b>. If you'd rather not, <a href="https://github.com/andremov/cinnamon-roll">the source is on GitHub</a> and you can build it yourself.</p>
+      <p><a href="https://github.com/andremov/cinnamon-roll/blob/main/docs/guide.md">The guide</a> covers every feature, shortcut and setting. New to Strudel? Start with <a href="https://strudel.cc/workshop/getting-started/">its tutorial</a>.</p>
       <p>The app checks for a new version when it starts. There is no Mac or Linux version yet.</p>
       <p>Cinnamon Roll is unofficial and not affiliated with the Strudel project. Like Strudel, it is licensed under AGPL-3.0.</p>
     </div>

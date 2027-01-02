@@ -4,7 +4,7 @@
   "name": "cinnamon-roll",
   "account_id": "14934b19def2d070dc088932172bd8b8",
   "compatibility_date": "2027-01-01",
-  "assets": { "directory": "./site" },
+  "assets": { "directory": "./site", "not_found_handling": "404-page" },
   "workers_dev": false,
   "preview_urls": false,
   "routes": [

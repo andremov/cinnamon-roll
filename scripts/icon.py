@@ -2,8 +2,8 @@
 
     python scripts/icon.py
 
-rewrites the files in src-tauri/icons, and the roll in the landing page's
-footer. Needs numpy and Pillow, and npm install.
+rewrites the files in src-tauri/icons, and the landing page's favicon, touch
+icon and the roll in its footer. Needs numpy and Pillow, and npm install.
 """
 import shutil
 import subprocess
@@ -166,6 +166,21 @@ COLOURS = {
     ).items()
 }
 
+
+def site_icons(large, small, site):
+    sizes = [48, 32, 16]
+    images = [(large if size > 32 else small).resize((size, size), Image.LANCZOS) for size in sizes]
+    images[0].save(site / "favicon.ico", format="ICO", sizes=[(size, size) for size in sizes], append_images=images[1:])
+    # iOS rounds the corners itself and makes transparent ones black, so carry
+    # the square's gradient out to the edges
+    n = large.width
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    g = np.clip(xx * .35 + yy * .9, 0, 1)[..., None]
+    back = Image.fromarray(((COLOURS["bg1"] * (1 - g) + COLOURS["bg2"] * g) * 255).astype(np.uint8)).convert("RGBA")
+    back.alpha_composite(large)
+    back.convert("RGB").resize((180, 180), Image.LANCZOS).save(site / "media" / "apple-touch-icon.png", optimize=True)
+
+
 if __name__ == "__main__":
     root = Path(__file__).resolve().parent.parent
     icons = root / "src-tauri" / "icons"
@@ -184,6 +199,8 @@ if __name__ == "__main__":
     images = [(large if size > 32 else small).resize((size, size), Image.LANCZOS) for size in sizes]
     images[0].save(icons / "icon.ico", format="ICO", sizes=[(size, size) for size in sizes], append_images=images[1:])
     images[4].save(icons / "32x32.png")
+
+    site_icons(large, small, root / "site")
 
     bare = render(512, Roll(), 0.4, square=False)
     bare.crop(bare.getbbox()).resize((320, 282), Image.LANCZOS).save(root / "site" / "media" / "roll.webp", quality=90)
