@@ -69,7 +69,7 @@ mod imp {
     use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
         GetClientRect, GetWindow, GetWindowLongW, GetWindowRect, IsZoomed, SetWindowPos, GWL_STYLE, GW_CHILD,
-        GW_HWNDNEXT, NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CYCAPTION, SM_CYSIZEFRAME, SWP_FRAMECHANGED,
+        GW_HWNDNEXT, HTCLOSE, HTMAXBUTTON, HTMINBUTTON, NCCALCSIZE_PARAMS, SM_CXPADDEDBORDER, SM_CYCAPTION, SM_CYSIZEFRAME, SWP_FRAMECHANGED,
         SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WM_ACTIVATE, WM_DPICHANGED, WM_ERASEBKGND,
         WM_NCCALCSIZE, WM_NCHITTEST, WM_NCMOUSELEAVE, WM_NCMOUSEMOVE, WM_NCXBUTTONDBLCLK, WM_SIZE, WS_CAPTION,
     };
@@ -177,6 +177,31 @@ mod imp {
         })
     }
 
+    /// The button under a WM_NCHITTEST point in a maximized window. The system
+    /// still draws the buttons there, but DwmDefWindowProc does not find them.
+    unsafe fn maximized_button_at(hwnd: HWND, lparam: LPARAM) -> Option<u32> {
+        if !IsZoomed(hwnd).as_bool() {
+            return None;
+        }
+        let area = button_area(hwnd)?;
+        // Signed, as a screen left of or above the main one has negative positions
+        let mut point = [POINT {
+            x: (lparam.0 & 0xFFFF) as i16 as i32,
+            y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
+        }];
+        MapWindowPoints(None, Some(hwnd), &mut point);
+        let [POINT { x, y }] = point;
+        if x < area.left || x >= area.right || y < area.top || y >= area.bottom {
+            return None;
+        }
+        // Three buttons of the same width
+        Some(match (x - area.left) * 3 / (area.right - area.left) {
+            0 => HTMINBUTTON,
+            1 => HTMAXBUTTON,
+            _ => HTCLOSE,
+        })
+    }
+
     /// Clips the webview so it does not cover the buttons
     unsafe fn cut_hole(hwnd: HWND) {
         let hole = button_area(hwnd);
@@ -221,6 +246,11 @@ mod imp {
                 let mut result = LRESULT(0);
                 if DwmDefWindowProc(hwnd, msg, wparam, lparam, &mut result).as_bool() {
                     return result;
+                }
+                if msg == WM_NCHITTEST {
+                    if let Some(button) = maximized_button_at(hwnd, lparam) {
+                        return LRESULT(button as isize);
+                    }
                 }
                 DefSubclassProc(hwnd, msg, wparam, lparam)
             }
