@@ -17,7 +17,7 @@ The installer has no code-signing certificate yet, so Windows may warn you about
 - **You can record.** One button captures the master output to a WAV file. If the app crashes, you lose about the last half second.
 - **You can search every sound.** Click one to hear it over the playing pattern, then insert it at the cursor.
 - **It talks to other gear.** `.midi()` sends MIDI, and `.osc()` sends OSC without a bridge program.
-- **There is an assistant, if you want one.** Claude can write, play and fix patterns with you, and you can compare or undo what it changed. It needs [Claude Code](https://claude.com/claude-code). Everything else works without it.
+- **There is an AI assistant, if you want one.** It is off and out of sight until you turn it on in Settings > Assistant. Claude can write, play and fix patterns with you, and you can compare or undo what it changed. It needs [Claude Code](https://claude.com/claude-code). Everything else works without it.
 
 ## Make some noise
 

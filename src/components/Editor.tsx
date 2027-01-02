@@ -80,8 +80,8 @@ interface EditorProps {
   onPlayedCodeChange: (code: string) => void;
   /** The last code to be run had an error, or null once some has run without */
   onEvalError: (error: EvalError | null) => void;
-  /** The button that appears over a finished selection was clicked */
-  onAskAboutSelection: () => void;
+  /** The button that appears over a finished selection was clicked. Without this there is no button. */
+  onAskAboutSelection?: () => void;
 }
 
 const DEFAULTS_KEY = "strudel-desktop.editorDefaults";
@@ -397,7 +397,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
     <div ref={paneRef} data-pane="editor" className="relative h-full bg-[color:var(--background,var(--color-background))]">
       <canvas ref={canvasRef} id="test-canvas" className="pointer-events-none absolute inset-0 size-full" />
       <div ref={rootRef} className="absolute inset-0 overflow-auto" />
-      {askAnchor && (
+      {askAnchor && props.onAskAboutSelection && (
         <Button
           className="absolute z-10 animate-in shadow-md duration-150 fade-in-0 zoom-in-95"
           style={askAnchor}
@@ -405,7 +405,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             setAskAnchor(null);
-            props.onAskAboutSelection();
+            props.onAskAboutSelection?.();
           }}
         >
           <MessageSquareText className="size-3.5" />

@@ -5,13 +5,14 @@ import type { AssistantEditor } from "../hooks/useAssistantEditor";
 
 const native = vi.hoisted(() => ({
   send: vi.fn(async (_chat: string, _text: string, _model: string | null) => {}),
+  stop: vi.fn(async () => {}),
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 vi.mock("../native", async (original) => ({
   ...(await original<typeof import("../native")>()),
   isTauri: true,
   agentSend: native.send,
-  agentStop: async () => {},
+  agentStop: native.stop,
   agentThreads: async () => [],
   agentThreadSave: async () => {},
 }));
@@ -64,4 +65,13 @@ it("does not send a message that was stopped while the files were checked", asyn
   await filesChecked();
   expect(beginTurn).not.toHaveBeenCalled();
   expect(native.send).not.toHaveBeenCalled();
+});
+
+it("stops Claude Code when the assistant is turned off", async () => {
+  const { view, ask, filesChecked } = setup();
+  await ask("Make it faster");
+  await filesChecked();
+  native.stop.mockClear();
+  await act(async () => view.unmount());
+  expect(native.stop).toHaveBeenCalled();
 });

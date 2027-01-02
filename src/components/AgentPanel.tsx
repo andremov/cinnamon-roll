@@ -541,6 +541,17 @@ export const AgentPanel = forwardRef<AgentPanelHandle, AgentPanelProps>(function
     propsRef.current.onTurnEnd();
   }, [add, abandon, save]);
 
+  // The panel goes away when the assistant is turned off in the settings. Claude
+  // Code would otherwise stay around between turns, waiting for the next message.
+  useEffect(() => {
+    if (!isTauri) return;
+    return () => {
+      stop()
+        .then(agentStop)
+        .catch((err) => console.error("Could not stop the assistant:", err));
+    };
+  }, [stop]);
+
   /**
    * Sends the draft to the chat on show, or to a new chat when the list of chats
    * is open. While the assistant is busy, the message waits for its turn.

@@ -1,5 +1,7 @@
 # Assistant
 
+The assistant is off to begin with, and the app shows nothing of it outside the settings. Turn it on with Settings > Assistant > Use the assistant. Turning it off again hides it and stops Claude Code; your chats are kept for next time. If you used the assistant in version 0.5.0 or earlier and it is gone after updating, turn it on there.
+
 The Assistant tab of the sidebar (Ctrl+Shift+A) is a chat with Claude. It runs [Claude Code](https://claude.com/claude-code) as a child process, using the account already signed in on the computer, so Claude Code must be installed.
 
 The assistant works in the open folder. Programs and permissions set up for Claude Code in that folder do not apply, since the folder may be someone else's: its `.claude` settings, hooks, skills, commands and agents are not loaded, and neither are its `CLAUDE.md` and `.mcp.json`. The assistant can read and edit files there, and it drives the app with the [`strudel` command](command-line.md): it reads the editor, puts code into it, plays it and reads back any error. It can also search the web and read pages, to look up things like a song's chords and tempo. Claude Code refuses other programs and files outside the folder. There are no approval prompts; edits to files in the open folder go through without asking.

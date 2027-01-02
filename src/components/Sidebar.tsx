@@ -15,6 +15,8 @@ const TABS: Record<SidebarTab, { name: string; shortcut: string; Icon: LucideIco
 
 interface SidebarProps {
   open: boolean;
+  /** The views to choose from */
+  tabs: readonly SidebarTab[];
   tab: SidebarTab;
   onTabChange: (tab: SidebarTab) => void;
   /**
@@ -25,8 +27,8 @@ interface SidebarProps {
 }
 
 // The pane on the right, which switches between the file tree, the
-// sounds and the assistant. It stays mounted while hidden so the conversation is kept.
-export function Sidebar({ open, tab, onTabChange, children }: SidebarProps) {
+// sounds and, if it is turned on, the assistant. It stays mounted while hidden so the conversation is kept.
+export function Sidebar({ open, tabs, tab, onTabChange, children }: SidebarProps) {
   const [actions, setActions] = useState<HTMLElement | null>(null);
 
   return (
@@ -40,7 +42,7 @@ export function Sidebar({ open, tab, onTabChange, children }: SidebarProps) {
           role="tablist"
           aria-label="Sidebar"
         >
-          {SIDEBAR_TABS.map((id) => {
+          {tabs.map((id) => {
             const { name, shortcut, Icon } = TABS[id];
             return (
               <Hint key={id} label={name} shortcut={shortcut}>

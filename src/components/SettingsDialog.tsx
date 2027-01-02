@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Hint } from "@/components/ui/tooltip";
+import { setAssistantEnabled, useAssistantEnabled } from "@/lib/assistantEnabled";
 import { ASSISTANT_MODELS, setAssistantModel, useAssistantModel } from "@/lib/assistantModel";
 import { setAutoSave, useAutoSave } from "@/lib/autoSave";
 import { getLiveUpdate, setLiveUpdate } from "@/lib/liveUpdate";
@@ -66,6 +67,7 @@ const selectItem = "text-xs";
 function PlaybackSettings() {
   const [liveUpdate, setChecked] = useState(getLiveUpdate);
   const autoSave = useAutoSave();
+  const assistantEnabled = useAssistantEnabled();
 
   return (
     <SettingsGroup title="Editing">
@@ -86,8 +88,9 @@ function PlaybackSettings() {
         <Switch checked={autoSave} onCheckedChange={setAutoSave} />
       </SettingsRow>
       <SettingsNote>
-        Files are saved a second after each edit, including edits the assistant makes in the editor. New patterns still
-        need saving once to give them a file. Either way, unsaved edits come back if the app closes unexpectedly.
+        Files are saved a second after each edit
+        {assistantEnabled && ", including edits the assistant makes in the editor"}. New patterns still need saving once
+        to give them a file. Either way, unsaved edits come back if the app closes unexpectedly.
       </SettingsNote>
     </SettingsGroup>
   );
@@ -195,6 +198,26 @@ function ConnectionSettings({ log }: { log: Log }) {
 }
 
 function AssistantSettings() {
+  const enabled = useAssistantEnabled();
+
+  return (
+    <>
+      <SettingsGroup title="AI assistant">
+        <SettingsRow label="Use the assistant">
+          <Switch checked={enabled} onCheckedChange={setAssistantEnabled} />
+        </SettingsRow>
+        <SettingsNote>
+          Adds a chat to the sidebar where Claude can write, play and fix patterns with you. It needs Claude Code,
+          installed and signed in. Turning this off hides every AI feature and stops Claude if it is working. Your chats
+          are kept.
+        </SettingsNote>
+      </SettingsGroup>
+      {enabled && <ModelSettings />}
+    </>
+  );
+}
+
+function ModelSettings() {
   const model = useAssistantModel();
 
   return (

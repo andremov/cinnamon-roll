@@ -12,6 +12,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { AgentPanel, type AgentPanelHandle, type CodeReference } from "./components/AgentPanel";
 import { isDirty, useWorkspace } from "./hooks/useWorkspace";
 import { ErrorBar } from "./components/ErrorBar";
+import { useAssistantEnabled } from "./lib/assistantEnabled";
 import { AssistantEditorContext, useAssistantEditor } from "./hooks/useAssistantEditor";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { UnsavedDialog } from "./components/UnsavedDialog";
@@ -62,10 +63,13 @@ export default function App() {
   // The console used to start open, and was remembered under "consoleOpen". The
   // status bar shows its latest line while it is closed.
   const [consoleOpen, toggleConsole] = usePaneOpen("strudel-desktop.consoleShown", false);
-  const [sidebarTab, setSidebarTab] = useState<SidebarTab>(() => {
+  const assistantEnabled = useAssistantEnabled();
+  const [chosenTab, setSidebarTab] = useState<SidebarTab>(() => {
     const stored = localStorage.getItem(SIDEBAR_TAB_KEY) as SidebarTab;
     return SIDEBAR_TABS.includes(stored) ? stored : "files";
   });
+  const sidebarTabs = SIDEBAR_TABS.filter((tab) => assistantEnabled || tab !== "assistant");
+  const sidebarTab = sidebarTabs.includes(chosenTab) ? chosenTab : "files";
   const [settingsOpen, setSettingsOpen] = useState(false);
   const sidebarSize = useResizable({
     storageKey: "strudel-desktop.sidePaneWidth",
@@ -208,7 +212,7 @@ export default function App() {
   });
 
   useTitleBar();
-  const menus = useMenus({
+  const menuActions = {
     newFile: workspace.newFile,
     openFile: workspace.openFile,
     openFolder: workspace.openFolder,
@@ -230,7 +234,8 @@ export default function App() {
     closeTab: workspace.closeActive,
     askAboutSelection,
     openSettings,
-  });
+  };
+  const menus = useMenus(menuActions, { assistant: assistantEnabled });
 
   // Ctrl+S is handled here because the editor has no save command. The other
   // shortcuts belong to the system's menu bar where there is one, so they are
@@ -252,8 +257,8 @@ export default function App() {
           j: toggleConsole,
           "shift+e": toggleFiles,
           "shift+u": toggleSounds,
-          "shift+a": toggleAgent,
-          l: askAboutSelection,
+          "shift+a": assistantEnabled ? toggleAgent : undefined,
+          l: assistantEnabled ? askAboutSelection : undefined,
           q: isTauri ? closeWindow : undefined,
         }),
   };
@@ -309,14 +314,14 @@ export default function App() {
               onPlayingChange={setPlaying}
               onPlayedCodeChange={setPlayedCode}
               onEvalError={setEvalError}
-              onAskAboutSelection={askAboutSelection}
+              onAskAboutSelection={assistantEnabled ? askAboutSelection : undefined}
             />
           </div>
           {/* The assistant hears about its own errors, and usually fixes them before anyone could click */}
           {assistant.activeError !== null && evalError !== hiddenError && !assistant.working && (
             <ErrorBar
               message={assistant.activeError}
-              onFix={isTauri ? () => fixError(assistant.activeError!) : undefined}
+              onFix={isTauri && assistantEnabled ? () => fixError(assistant.activeError!) : undefined}
               onDismiss={() => setHiddenError(evalError)}
             />
           )}
@@ -328,7 +333,7 @@ export default function App() {
           )}
         </main>
         {sidebarOpen && sidebarSize.handle}
-        <Sidebar open={sidebarOpen} tab={sidebarTab} onTabChange={showSidebarTab}>
+        <Sidebar open={sidebarOpen} tabs={sidebarTabs} tab={sidebarTab} onTabChange={showSidebarTab}>
           {(actions) => (
             <>
               <FileTree
@@ -353,21 +358,23 @@ export default function App() {
                 onInsert={(sound, n) => editorRef.current?.insertSound(sound, n)}
                 onOpenSettings={openSettings}
               />
-              <AssistantEditorContext value={assistant}>
-                <AgentPanel
-                  ref={agentRef}
-                  editor={assistant}
-                  getSelection={getSelection}
-                  open={sidebarOpen && sidebarTab === "assistant"}
-                  actions={actions}
-                  folder={workspace.root}
-                  checkFiles={workspace.checkOpenFiles}
-                  onTurnEnd={() => {
-                    workspace.refresh();
-                    workspace.checkOpenFiles();
-                  }}
-                />
-              </AssistantEditorContext>
+              {assistantEnabled && (
+                <AssistantEditorContext value={assistant}>
+                  <AgentPanel
+                    ref={agentRef}
+                    editor={assistant}
+                    getSelection={getSelection}
+                    open={sidebarOpen && sidebarTab === "assistant"}
+                    actions={actions}
+                    folder={workspace.root}
+                    checkFiles={workspace.checkOpenFiles}
+                    onTurnEnd={() => {
+                      workspace.refresh();
+                      workspace.checkOpenFiles();
+                    }}
+                  />
+                </AssistantEditorContext>
+              )}
             </>
           )}
         </Sidebar>

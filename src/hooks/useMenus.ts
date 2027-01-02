@@ -71,7 +71,7 @@ function toSystemItem(entry: MenuEntry): MenuItemOptions | PredefinedMenuItemOpt
 
 // What is in the main menus and the right-click menus. components/Menus.tsx
 // draws them, except for the main menus on macOS, which are installed here.
-export function useMenus(actions: MenuActions) {
+export function useMenus(actions: MenuActions, { assistant }: { assistant: boolean }) {
   const actionsRef = useRef(actions);
   actionsRef.current = actions;
 
@@ -82,11 +82,9 @@ export function useMenus(actions: MenuActions) {
     const stop: MenuItem = { label: "Stop", shortcut: "Ctrl+.", run: run("stop"), boundByWindow: true };
     const newPattern: MenuItem = { label: "New Pattern", shortcut: "Ctrl+N", run: run("newFile") };
     const openFolder: MenuItem = { label: "Open Folder...", shortcut: "Ctrl+Shift+O", run: run("openFolder") };
-    const ask: MenuItem = {
-      label: "Ask Assistant About Selection",
-      shortcut: "Ctrl+L",
-      run: run("askAboutSelection"),
-    };
+    const ask: MenuEntry[] = assistant
+      ? ["separator", { label: "Ask Assistant About Selection", shortcut: "Ctrl+L", run: run("askAboutSelection") }]
+      : [];
 
     const main: MenuGroup[] = [
       {
@@ -107,7 +105,7 @@ export function useMenus(actions: MenuActions) {
             : []),
         ],
       },
-      { label: "Edit", entries: [...CLIPBOARD, "separator", ask] },
+      { label: "Edit", entries: [...CLIPBOARD, ...ask] },
       {
         label: "Playback",
         entries: [
@@ -123,7 +121,7 @@ export function useMenus(actions: MenuActions) {
           { label: "Show or Hide Sidebar", shortcut: "Ctrl+B", run: run("toggleSidebar") },
           { label: "Files", shortcut: "Ctrl+Shift+E", run: run("toggleFiles") },
           { label: "Sounds", shortcut: "Ctrl+Shift+U", run: run("toggleSounds") },
-          { label: "Assistant", shortcut: "Ctrl+Shift+A", run: run("toggleAgent") },
+          ...(assistant ? [{ label: "Assistant", shortcut: "Ctrl+Shift+A", run: run("toggleAgent") }] : []),
           "separator",
           { label: "Show or Hide Console", shortcut: "Ctrl+J", run: run("togglePanel") },
         ],
@@ -133,7 +131,7 @@ export function useMenus(actions: MenuActions) {
     /** The right-click menu for an element. Empty if there is nothing to do there. */
     const contextMenu = (target: Element): MenuEntry[] => {
       if (target.closest('[data-pane="editor"]')) {
-        return [...CLIPBOARD, "separator", ask, "separator", play, stop];
+        return [...CLIPBOARD, ...ask, "separator", play, stop];
       }
       // Before the file tree, where a name can be typed
       if (target.closest("textarea, input")) return CLIPBOARD;
@@ -154,7 +152,7 @@ export function useMenus(actions: MenuActions) {
     };
 
     return { main, contextMenu };
-  }, []);
+  }, [assistant]);
 
   useEffect(() => {
     if (!systemMenuBar) return;
