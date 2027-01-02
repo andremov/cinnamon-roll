@@ -1,7 +1,7 @@
 // Mounts the editor with the real Strudel packages. An upgrade that changes what
 // the editor relies on should fail here, since Strudel has no types to check.
 import "../test/webAudio";
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { undo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { codemirrorSettings } from "@strudel/codemirror";
@@ -59,6 +59,25 @@ it("keeps the undo history and cursor of each document", () => {
   expect(view.state.selection.main.head).toBe(2);
   undo(view);
   expect(editor.getCode()).toBe(FIRST);
+});
+
+it("types a tab with Tab and takes indentation off with Shift+Tab, in every document", () => {
+  const { editor, view } = mount();
+  // False when the editor handled the key, so the focus stays where it is
+  const tab = (shiftKey = false) => fireEvent.keyDown(view.contentDOM, { key: "Tab", keyCode: 9, shiftKey });
+  expect(tab()).toBe(false);
+  expect(editor.getCode()).toBe(`\t${FIRST}`);
+  expect(tab(true)).toBe(false);
+  expect(editor.getCode()).toBe(FIRST);
+
+  editor.showDocument("second", "a\nb");
+  view.dispatch({ selection: { anchor: 1 } });
+  tab();
+  expect(editor.getCode()).toBe("a\t\nb");
+  editor.setCode("second", "a\nb");
+  view.dispatch({ selection: { anchor: 0, head: 3 } });
+  tab();
+  expect(editor.getCode()).toBe("  a\n  b");
 });
 
 it("undoes and redoes, and says when there is something to", () => {

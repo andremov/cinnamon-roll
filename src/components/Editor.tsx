@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
-import { Transaction, type EditorState } from "@codemirror/state";
+import { indentLess, insertTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
+import { EditorState, StateEffect, Transaction } from "@codemirror/state";
+import { keymap } from "@codemirror/view";
 import {
   StrudelMirror,
   codemirrorSettings,
@@ -114,6 +115,15 @@ function seedEditorSettings() {
   });
   localStorage.setItem(DEFAULTS_KEY, "1");
 }
+
+// Strudel leaves Tab to the browser, which moves the focus out of the editor.
+// Its own setting for this indents the whole line wherever the cursor is.
+// Escape and then Tab still moves the focus, for those who use only a keyboard.
+const tabKeys = [
+  keymap.of([{ key: "Tab", run: insertTab, shift: indentLess }]),
+  // As wide as one step of indentation, so that Shift+Tab takes off a whole tab
+  EditorState.tabSize.of(2),
+];
 
 installFunctionTooltips();
 
@@ -257,7 +267,8 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
       // that was stopped in the meantime from starting again.
       run: (code) => mirror.repl.evaluate(code, false),
     });
-    // Before the blank state is kept, so that every document is watched
+    // Both before the blank state is kept, so that every document has them
+    mirror.editor.dispatch({ effects: StateEffect.appendConfig.of(tabKeys) });
     selectionRef.current = watchSelection(mirror.editor, paneRef.current!, setAskAnchor);
     blankStateRef.current = mirror.editor.state;
 

@@ -7,6 +7,7 @@ Cinnamon Roll was called Strudel Desktop until version 0.2.1.
 - **Edits files in place.** Open a folder and its `.strudel` and `.js` patterns appear in the sidebar. Each file opens in its own tab, and saving writes back to the same file.
 - **Keeps up with the files.** When another program or the assistant changes an open file, its tab reloads, and undo brings the old code back. A tab with unsaved edits is left alone, and saving asks before it replaces the newer version. Right-click a file in the sidebar to rename, duplicate or delete it, or press F2 or Delete. Deleted files go to the recycle bin.
 - **Runs Strudel's editor.** Evaluation, note highlighting, and inline visuals such as `._punchcard()` and `._scope()` come from `@strudel/codemirror`.
+- **Indents with Tab.** Tab types a tab, or indents the selected lines, and Shift+Tab takes indentation off. To move the focus out of the editor from the keyboard, press Escape and then Tab.
 - **Explains functions.** Rest the mouse on a function in the code to see what it does, its parameters and examples. Settings > Appearance > Explain functions on hover turns this off.
 - **Updates while playing.** Ctrl+Enter applies edits without restarting the pattern. Settings > Playback > Update while playing applies them on its own, half a second after you stop typing.
 - **Looks after your edits.** Settings > Playback > Save files automatically saves each file a second after you edit it. It is off to begin with. Unsaved edits, including patterns that were never saved to a file, come back if the app closes unexpectedly.
