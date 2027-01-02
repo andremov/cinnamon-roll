@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { Transaction, type EditorState } from "@codemirror/state";
 import {
   StrudelMirror,
@@ -49,6 +50,9 @@ export interface EditorHandle {
   showDocument(id: string, code: string): void;
   /** Forgets what the editor kept for a document that has been closed */
   closeDocument(id: string): void;
+  /** Takes back the last edit to the document on show */
+  undo(): void;
+  redo(): void;
   evaluate(): void;
   /**
    * Plays code and resolves with the error message, or null if it ran. `id` is
@@ -65,6 +69,12 @@ export interface EditorHandle {
   updateSettings(settings: Record<string, unknown>): void;
 }
 
+/** Whether the document on show has edits to take back, or to put back */
+export interface EditHistory {
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
 /** Code that could not be run, and the document it is in, if any */
 export interface EvalError {
   documentId: string | null;
@@ -75,6 +85,7 @@ interface EditorProps {
   /** The document the editor starts on */
   initialDocument: { id: string; code: string };
   onCodeChange: (code: string) => void;
+  onHistoryChange: (history: EditHistory) => void;
   onPlayingChange: (playing: boolean) => void;
   /** Other code is playing now */
   onPlayedCodeChange: (code: string) => void;
@@ -155,6 +166,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
   const unseenMarksRef = useRef<(PlaybackMarks & { code: string; id: string | null }) | null>(null);
   const reportedErrorRef = useRef<unknown>(undefined);
   const playedCodeRef = useRef("");
+  const historyRef = useRef<EditHistory>({ canUndo: false, canRedo: false });
   const liveUpdateRef = useRef<ReturnType<typeof createLiveUpdate> | null>(null);
 
   useEffect(() => {
@@ -209,6 +221,12 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         // Fires on every edit; the constructor also fires it before `mirror` exists
         if (!mirrorRef.current) return;
         propsRef.current.onCodeChange(mirrorRef.current.code);
+        const editorState: EditorState = mirrorRef.current.editor.state;
+        const history = { canUndo: undoDepth(editorState) > 0, canRedo: redoDepth(editorState) > 0 };
+        if (history.canUndo !== historyRef.current.canUndo || history.canRedo !== historyRef.current.canRedo) {
+          historyRef.current = history;
+          propsRef.current.onHistoryChange(history);
+        }
         const { evalError, activeCode } = state;
         if (evalError !== reportedErrorRef.current) {
           reportedErrorRef.current = evalError;
@@ -365,6 +383,18 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(prop
         statesRef.current.delete(id);
         stateVersionsRef.current.delete(id);
         if (evaluatedIdRef.current === id) evaluatedIdRef.current = null;
+      },
+      undo: () => {
+        const view = mirrorRef.current?.editor;
+        if (!view) return;
+        undo(view);
+        view.focus();
+      },
+      redo: () => {
+        const view = mirrorRef.current?.editor;
+        if (!view) return;
+        redo(view);
+        view.focus();
       },
       evaluate: () => mirrorRef.current?.evaluate(),
       play: async (code, id) => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Circle, PanelRight, Play, Square } from "lucide-react";
+import { Circle, PanelRight, Play, Redo2, Square, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -15,9 +15,13 @@ interface TopBarProps {
   recording: boolean;
   bpm: number;
   sidebarOpen: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
   getPosition: () => number;
   onPlay: () => void;
   onStop: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
   onToggleRecording: () => void;
   onBpmChange: (bpm: number) => void;
   onToggleSidebar: () => void;
@@ -101,6 +105,18 @@ export function TopBar(props: TopBarProps) {
       <div className="flex min-w-0 items-center gap-1.5">
         <img src={appIcon} alt="" draggable={false} className="pointer-events-none size-[26px] shrink-0" />
         {props.menus && <MenuBar menus={props.menus} />}
+        <div className="flex items-center gap-1">
+          <Hint label="Undo" shortcut="Ctrl+Z">
+            <Button variant="ghost" size="icon-lg" aria-label="Undo" disabled={!props.canUndo} onClick={props.onUndo}>
+              <Undo2 />
+            </Button>
+          </Hint>
+          <Hint label="Redo" shortcut="Ctrl+Shift+Z">
+            <Button variant="ghost" size="icon-lg" aria-label="Redo" disabled={!props.canRedo} onClick={props.onRedo}>
+              <Redo2 />
+            </Button>
+          </Hint>
+        </div>
       </div>
 
       <div className="flex items-center gap-2">

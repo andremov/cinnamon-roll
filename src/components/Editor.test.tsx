@@ -11,6 +11,7 @@ import { Editor, type EditorHandle } from "./Editor";
 
 const props = {
   onCodeChange: vi.fn(),
+  onHistoryChange: vi.fn(),
   onPlayingChange: vi.fn(),
   onPlayedCodeChange: vi.fn(),
   onEvalError: vi.fn(),
@@ -58,6 +59,25 @@ it("keeps the undo history and cursor of each document", () => {
   expect(view.state.selection.main.head).toBe(2);
   undo(view);
   expect(editor.getCode()).toBe(FIRST);
+});
+
+it("undoes and redoes, and says when there is something to", () => {
+  const { editor, view } = mount();
+  const reported = props.onHistoryChange;
+  view.dispatch({ changes: { from: 0, insert: "// " }, userEvent: "input" });
+  expect(reported).toHaveBeenLastCalledWith({ canUndo: true, canRedo: false });
+  editor.undo();
+  expect(editor.getCode()).toBe(FIRST);
+  expect(reported).toHaveBeenLastCalledWith({ canUndo: false, canRedo: true });
+  editor.redo();
+  expect(editor.getCode()).toBe(`// ${FIRST}`);
+  expect(reported).toHaveBeenLastCalledWith({ canUndo: true, canRedo: false });
+
+  // It follows the document on show
+  editor.showDocument("second", "silence");
+  expect(reported).toHaveBeenLastCalledWith({ canUndo: false, canRedo: false });
+  editor.showDocument("first", `// ${FIRST}`);
+  expect(reported).toHaveBeenLastCalledWith({ canUndo: true, canRedo: false });
 });
 
 it("plays good code, and says which code is playing", async () => {

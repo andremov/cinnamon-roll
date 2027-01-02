@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Editor, type EditorHandle, type EvalError } from "./components/Editor";
+import { Editor, type EditHistory, type EditorHandle, type EvalError } from "./components/Editor";
 import { FileTree } from "./components/FileTree";
 import { SoundsPanel } from "./components/SoundsPanel";
 import { Sidebar, SIDEBAR_TABS, type SidebarTab } from "./components/Sidebar";
@@ -94,6 +94,7 @@ export default function App() {
   /** The error that was hidden with its close button */
   const [hiddenError, setHiddenError] = useState<EvalError | null>(null);
   const [bpm, setBpm] = useState(120);
+  const [history, setHistory] = useState<EditHistory>({ canUndo: false, canRedo: false });
 
   const log = useCallback((message: string, type: LogEntry["type"] = "info") => {
     setLogs((prev) => [...prev, { id: nextLogId++, type, message, time: new Date() }].slice(-MAX_LOG_ENTRIES));
@@ -171,6 +172,8 @@ export default function App() {
 
   const play = useCallback(() => editorRef.current?.evaluate(), []);
   const stop = useCallback(() => editorRef.current?.stop(), []);
+  const undo = useCallback(() => editorRef.current?.undo(), []);
+  const redo = useCallback(() => editorRef.current?.redo(), []);
   const getPosition = useCallback(() => editorRef.current?.now() ?? 0, []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -223,6 +226,8 @@ export default function App() {
     refresh: workspace.refresh,
     save: workspace.save,
     saveAs: workspace.saveAs,
+    undo,
+    redo,
     play,
     stop,
     toggleRecording,
@@ -281,9 +286,13 @@ export default function App() {
         recording={recording}
         bpm={bpm}
         sidebarOpen={sidebarOpen}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
         getPosition={getPosition}
         onPlay={play}
         onStop={stop}
+        onUndo={undo}
+        onRedo={redo}
         onToggleRecording={toggleRecording}
         onBpmChange={(next) => editorRef.current?.setCps(next / 60 / 4)}
         onToggleSidebar={toggleSidebar}
@@ -311,6 +320,7 @@ export default function App() {
               ref={editorRef}
               initialDocument={initialDocument}
               onCodeChange={workspace.edit}
+              onHistoryChange={setHistory}
               onPlayingChange={setPlaying}
               onPlayedCodeChange={setPlayedCode}
               onEvalError={setEvalError}

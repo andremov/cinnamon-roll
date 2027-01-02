@@ -25,6 +25,13 @@ export async function paste() {
   }
 }
 
+/** Undoes or redoes typing in a plain text field. False if none has the focus, which leaves it to the code editor. */
+export function undoInField(command: "undo" | "redo"): boolean {
+  if (!focused().matches("input, textarea")) return false;
+  document.execCommand(command);
+  return true;
+}
+
 export function selectAll() {
   // The code editor only draws the lines in view, so the browser cannot select the rest
   const editor = EditorView.findFromDOM(focused());

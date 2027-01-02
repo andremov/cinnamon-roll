@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Menu, type MenuItemOptions, type PredefinedMenuItemOptions } from "@tauri-apps/api/menu";
-import { copy, cut, paste, selectAll } from "../lib/clipboard";
+import { copy, cut, paste, selectAll, undoInField } from "../lib/clipboard";
 import { baseName, closeWindow, isMac, isTauri } from "../native";
 
 export interface MenuActions {
@@ -15,6 +15,9 @@ export interface MenuActions {
   refresh: () => void;
   save: () => void;
   saveAs: () => void;
+  /** Undo and redo in the code editor */
+  undo: () => void;
+  redo: () => void;
   play: () => void;
   stop: () => void;
   toggleRecording: () => void;
@@ -82,6 +85,21 @@ export function useMenus(actions: MenuActions, { assistant }: { assistant: boole
     const stop: MenuItem = { label: "Stop", shortcut: "Ctrl+.", run: run("stop"), boundByWindow: true };
     const newPattern: MenuItem = { label: "New Pattern", shortcut: "Ctrl+N", run: run("newFile") };
     const openFolder: MenuItem = { label: "Open Folder...", shortcut: "Ctrl+Shift+O", run: run("openFolder") };
+    // The editor binds these keys itself, and text fields have their own undo
+    const history: MenuItem[] = [
+      {
+        label: "Undo",
+        shortcut: "Ctrl+Z",
+        run: () => undoInField("undo") || actionsRef.current.undo(),
+        boundByWindow: true,
+      },
+      {
+        label: "Redo",
+        shortcut: "Ctrl+Shift+Z",
+        run: () => undoInField("redo") || actionsRef.current.redo(),
+        boundByWindow: true,
+      },
+    ];
     const ask: MenuEntry[] = assistant
       ? ["separator", { label: "Ask Assistant About Selection", shortcut: "Ctrl+L", run: run("askAboutSelection") }]
       : [];
@@ -105,7 +123,7 @@ export function useMenus(actions: MenuActions, { assistant }: { assistant: boole
             : []),
         ],
       },
-      { label: "Edit", entries: [...CLIPBOARD, ...ask] },
+      { label: "Edit", entries: [...history, "separator", ...CLIPBOARD, ...ask] },
       {
         label: "Playback",
         entries: [
