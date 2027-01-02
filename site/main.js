@@ -8,6 +8,7 @@ const TURNS = 4;
 const INK = "#17171a";
 const ICING = "#fff8f0";
 const CINNAMON = "#7a2e0c";
+const ORANGE = "#ff5a1f";
 
 // When each sound starts, as fractions of a cycle, and how long it lasts.
 // Each voice has its own lane across the width of the icing.
@@ -65,12 +66,22 @@ function drawRoll(position) {
         // How long ago the sound started and ended, in cycles
         const began = turn - start + cycle;
         const ended = Math.max(0, began - length * 0.8);
-        if (began <= 0 || began > TURNS - 0.55) continue;
-        const sounding = began < length * 0.8;
-        stroke(ended, began, lane, pitch * 0.13, sounding ? "#ff5a1f" : CINNAMON);
+        const left = TURNS - 0.55 - began;
+        if (began <= 0 || left <= 0) continue;
+        // Beats fade away over the last turn, towards the middle of the roll
+        const strength = Math.min(1, left);
+        context.globalAlpha = strength;
+        stroke(ended, began, lane, pitch * 0.13, CINNAMON);
+        // They are orange while they sound, and cool down over half a cycle
+        const heat = 1 - ended / 0.5;
+        if (heat > 0) {
+          context.globalAlpha = strength * heat;
+          stroke(ended, began, lane, pitch * 0.13, ORANGE);
+        }
       }
     }
   }
+  context.globalAlpha = 1;
 
   // The playhead
   context.beginPath();
@@ -134,13 +145,31 @@ fetch(video.dataset.src)
 // Themes
 const shot = $(".shot");
 const themeButtons = document.querySelectorAll("[data-theme]");
+const themeImage = (button) => `media/theme-${button.dataset.theme}.webp`;
 for (const button of themeButtons) {
   button.addEventListener("click", () => {
     for (const other of themeButtons) other.setAttribute("aria-pressed", String(other === button));
-    shot.src = `media/theme-${button.dataset.theme}.webp`;
+    shot.src = themeImage(button);
     shot.alt = `Cinnamon Roll in the ${button.textContent} theme`;
   });
 }
+
+// Fetch every theme's picture a screen before they come into view, so
+// that switching is instant. Keeping the images keeps them in memory.
+const themeImages = [];
+new IntersectionObserver(
+  ([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    for (const button of themeButtons) {
+      const image = new Image();
+      image.src = themeImage(button);
+      image.decode().catch(() => {});
+      themeImages.push(image);
+    }
+  },
+  { rootMargin: "100% 0px" }
+).observe(shot);
 
 // Copy the pattern
 const copyButton = $("[data-copy]");

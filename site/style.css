@@ -248,12 +248,10 @@ dd {
   font-size: 1rem;
 }
 
-/* Assistant, and ways to help */
-.claude,
+/* Ways to help */
 .support {
   background: var(--plate);
 }
-.claude .wrap,
 .support .wrap {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -261,26 +259,18 @@ dd {
   align-items: end;
   padding-block: clamp(3.5rem, 7vw, 5.5rem);
 }
-.claude p,
 .support p {
   max-width: 34em;
   margin-top: 1.1rem;
 }
-.claude pre,
 .try pre {
   padding: 1.25rem 1.5rem;
   border-radius: 8px;
   background: var(--ink);
   color: var(--icing);
 }
-.claude pre {
-  margin-top: 1.1rem;
-}
 
 /* Themes */
-.themes {
-  padding-top: clamp(4rem, 9vw, 7rem);
-}
 .picker {
   display: flex;
   flex-wrap: wrap;
@@ -335,7 +325,6 @@ footer .wrap {
 
 @media (max-width: 56rem) {
   .reasons,
-  .claude .wrap,
   .support .wrap,
   .try,
   footer .wrap {
